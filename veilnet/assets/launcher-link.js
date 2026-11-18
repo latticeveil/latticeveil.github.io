@@ -46,6 +46,19 @@
   const PLATFORM = String(query.get("platform") || "").toLowerCase();
   const IS_ANDROID_LINK = PLATFORM === "android" || /Android/i.test(navigator.userAgent || "");
 
+  // Which client asked for this login. LatticeVeil Unity and the frozen MonoGame
+  // Legacy client are separate applications with separate URL protocols, so the
+  // callback must go back to the one that started the flow. An unknown or missing
+  // client never opens an arbitrary executable: the page shows the code instead.
+  const ROUTING = window.LatticeVeilRouting;
+  const CLIENT = ROUTING ? ROUTING.normalizeClient(query.get("client")) : "";
+  const CLIENT_NAME = ROUTING && CLIENT ? ROUTING.labelFor(CLIENT) : "";
+
+  function buildCallbackUrl(code) {
+    if (!ROUTING || !CLIENT) return "";
+    return ROUTING.buildCallbackUrl({ client: CLIENT, code, android: IS_ANDROID_LINK });
+  }
+
   let countdownInterval = null;
   let expiresAtMs = 0;
   let activeCode = "";
@@ -210,10 +223,28 @@
         throw new Error("Link code response was invalid.");
       }
 
-      // --- New flow: redirect to protocol handler ---
-      const redirectUrl = `latticeveil://link?code=${encodeURIComponent(code)}${IS_ANDROID_LINK ? "&platform=android" : ""}`;
+      // --- Redirect to the protocol handler of the requesting client ---
+      const redirectUrl = buildCallbackUrl(code);
       setSection("success");
-      setStatus(`LOGIN SUCCESS. Opening LatticeVeil ${IS_ANDROID_LINK ? "Android" : "Launcher"}...`, false);
+
+      if (!redirectUrl) {
+        // The requesting client is unknown: fail safe, keep the code visible and
+        // let the player paste it instead of opening the wrong application.
+        setStatus("Signed in. Copy this code and paste it into the game you want to use.", false);
+        codeText.textContent = code;
+        codeBlock.style.display = "flex";
+        copyCodeBtn.style.display = "";
+        issueCodeBtn.style.display = "none";
+        launchGameBtn.style.display = "none";
+        startCountdown(payload?.expiresAt || payload?.expires_at || "");
+        launchHint.textContent =
+          "This page was opened without a client identity, so no application was launched. " +
+          "Open the game, choose Sign In, and paste the code there.";
+        launchHint.style.display = "block";
+        return;
+      }
+
+      setStatus(`LOGIN SUCCESS. Opening ${IS_ANDROID_LINK ? "the LatticeVeil Android app" : CLIENT_NAME}...`, false);
 
       // Update UI to reflect the redirect.
       issueCodeBtn.style.display = "none";
@@ -224,7 +255,7 @@
       
       launchHint.textContent = IS_ANDROID_LINK
         ? "Tap Continue when your browser asks to open the LatticeVeil Android app. This tab will stay open."
-        : "Your browser should ask for permission to open the LatticeVeil Launcher. If it doesn't, you may need to launch the game manually first.";
+        : `Your browser should ask for permission to open ${CLIENT_NAME}. If it doesn't, you may need to launch the game manually first.`;
       launchHint.style.display = "block";
 
       // Perform the redirect to trigger the launcher.
@@ -253,6 +284,14 @@
       return;
     }
     issueCode();
+  }
+
+  function applyClientLabels() {
+    if (!CLIENT || !CLIENT_NAME) return;
+    issueCodeBtn.textContent = `Open ${CLIENT_NAME}`;
+    launchGameBtn.textContent = `Launch ${CLIENT_NAME}`;
+    const hintLink = launchHint.querySelector("a");
+    if (hintLink) hintLink.setAttribute("href", LAUNCHER_FALLBACK_URL);
   }
 
   async function refreshState() {
@@ -299,8 +338,14 @@
 
   issueCodeBtn.addEventListener("click", issueCode);
 
+  applyClientLabels();
+
   if (AUTO_START) {
-    issueCodeBtn.textContent = IS_ANDROID_LINK ? "OPEN ANDROID APP" : "OPENING LAUNCHER...";
+    issueCodeBtn.textContent = IS_ANDROID_LINK
+      ? "OPEN ANDROID APP"
+      : CLIENT_NAME
+        ? `OPENING ${CLIENT_NAME.toUpperCase()}...`
+        : "WAITING TO SIGN IN";
   }
 
   copyCodeBtn.addEventListener("click", async () => {
@@ -317,7 +362,11 @@
   launchGameBtn.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    const launchUrl = "latticeveil://launch";
+    const launchUrl = ROUTING && CLIENT ? ROUTING.buildLaunchUrl(CLIENT) : "";
+    if (!launchUrl) {
+      setStatus("This page was opened without a client identity, so no application was launched.", true);
+      return;
+    }
     const probe = document.createElement("iframe");
     probe.style.display = "none";
     probe.setAttribute("aria-hidden", "true");
@@ -326,7 +375,7 @@
     setTimeout(() => {
       try { probe.remove(); } catch {}
     }, 1500);
-    setStatus("Trying to open LatticeVeil Launcher...", false);
+    setStatus(`Trying to open ${CLIENT_NAME}...`, false);
   });
 
   const fallbackLink = launchHint.querySelector("a");
