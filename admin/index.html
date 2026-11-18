@@ -92,6 +92,7 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn active" type="button" data-admin-section="hashing">GAME HASHING</button>
             <button class="btn ghost" type="button" data-admin-section="users">USERS</button>
+            <button class="btn ghost" type="button" data-admin-section="unity">UNITY BUILDS</button>
           </div>
 
           <div data-admin-section-panel="hashing" style="display:flex; gap:14px; flex-direction:column;">
@@ -174,6 +175,57 @@
               <div id="devTestersList" style="display:flex; flex-direction:column; gap:8px; margin-top:10px;"></div>
             </div>
           </div>
+          <div id="adminUnityPanel" data-admin-section-panel="unity" style="display:none;">
+            <div class="panel" style="padding:12px; display:flex; flex-direction:column; gap:10px;">
+              <div style="font-weight:900;">Register a build</div>
+              <div class="small">
+                Drop the build's <code>build-manifest.txt</code>, then the player EXE it belongs to.
+                The manifest supplies the build id, version, channel and manifest hash; the EXE hash is computed in this browser and nothing is uploaded.
+              </div>
+              <div
+                id="unityManifestDrop"
+                data-unity-manifest-drop
+                role="button"
+                tabindex="0"
+                style="border:1px dashed rgba(255,255,255,.22);border-radius:12px;padding:14px 12px;text-align:center;background:rgba(255,255,255,.02);cursor:pointer;user-select:none;"
+              >
+                <div id="unityManifestDropTitle" style="font-weight:800;">Drop build-manifest.txt here</div>
+                <div class="small" style="margin-top:4px; opacity:.86;">From the build folder next to the EXE.</div>
+              </div>
+              <input id="unityManifestInput" type="file" accept=".txt,text/plain" style="display:none;">
+              <div
+                id="unityExeDrop"
+                data-unity-exe-drop
+                role="button"
+                tabindex="0"
+                style="border:1px dashed rgba(255,255,255,.22);border-radius:12px;padding:14px 12px;text-align:center;background:rgba(255,255,255,.02);cursor:pointer;user-select:none;"
+              >
+                <div id="unityExeDropTitle" style="font-weight:800;">Drop the player EXE here</div>
+                <div class="small" style="margin-top:4px; opacity:.86;">LatticeVeilGame.Player.exe &mdash; the hashed file, not the bootstrap launcher.</div>
+              </div>
+              <input id="unityExeInput" type="file" accept=".exe,application/x-msdownload" style="display:none;">
+              <div id="unityRegisterStatus" class="small" aria-live="polite"></div>
+              <div id="unityMetaPreview" class="small" style="overflow-wrap:anywhere;"></div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="unityRegisterBtn" class="btn" type="button">Register Build</button>
+                <button id="unityRegisterApproveBtn" class="btn ghost" type="button">Register + Approve</button>
+              </div>
+            </div>
+
+            <div class="panel" style="padding:12px; margin-top:12px;">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center;">
+                <div style="font-weight:900;">Registered builds</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn active" type="button" data-unity-filter="">ALL</button>
+                  <button class="btn ghost" type="button" data-unity-filter="dev">DEV</button>
+                  <button class="btn ghost" type="button" data-unity-filter="release">RELEASE</button>
+                  <button id="unityRefreshBtn" class="btn ghost" type="button">Refresh</button>
+                </div>
+              </div>
+              <div id="unityBuildsList" style="display:flex; flex-direction:column; gap:8px; margin-top:10px;"></div>
+            </div>
+          </div>
+
         </div>
       </div>
     </section>

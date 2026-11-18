@@ -449,10 +449,337 @@
       setStatus("");
       await fetchHashes(token);
       await fetchAccessUsers(token);
+      await fetchUnityBuilds(token);
     } catch (error) {
       setAdminUiEnabled(false);
       setStatus(error?.message || "Failed to load admin panel.", true);
     }
+  }
+
+// ---------------------------------------------------------------- Unity builds
+  // The Unity registry authorizes an exact payload, not a "latest" hash: build id,
+  // player EXE sha256, payload manifest sha256 and protocol version. This panel is the
+  // only supported way to add, approve and revoke those rows.
+  const unityAdminUrl = `${base}/unity-build-admin`;
+  const unityState = { filter: "", rows: [], current: [], manifest: null, exeSha256: "", busy: false };
+  const unityEls = {
+    panel: document.getElementById("adminUnityPanel"),
+    manifestDrop: document.getElementById("unityManifestDrop"),
+    manifestTitle: document.getElementById("unityManifestDropTitle"),
+    manifestInput: document.getElementById("unityManifestInput"),
+    exeDrop: document.getElementById("unityExeDrop"),
+    exeDropTitle: document.getElementById("unityExeDropTitle"),
+    exeInput: document.getElementById("unityExeInput"),
+    registerStatus: document.getElementById("unityRegisterStatus"),
+    metaPreview: document.getElementById("unityMetaPreview"),
+    registerBtn: document.getElementById("unityRegisterBtn"),
+    registerApproveBtn: document.getElementById("unityRegisterApproveBtn"),
+    refreshBtn: document.getElementById("unityRefreshBtn"),
+    list: document.getElementById("unityBuildsList"),
+    filters: Array.from(document.querySelectorAll("[data-unity-filter]"))
+  };
+
+  function setUnityStatus(message, tone = "neutral") {
+    if (!unityEls.registerStatus) return;
+    unityEls.registerStatus.textContent = message || "";
+    unityEls.registerStatus.style.color = tone === "error" ? "#ff8f8f" : tone === "ok" ? "#8ff7b0" : "";
+  }
+
+  async function unityRequest(token, body) {
+    const res = await fetch(unityAdminUrl, {
+      method: "POST",
+      headers: { ...authHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const { payload } = await parseResponse(res, `unity ${body.action}`, { url: unityAdminUrl, method: "POST" });
+    if (!res.ok) throw new Error(payload?.message || payload?.error || `${body.action} failed.`);
+    return payload || {};
+  }
+
+  async function fetchUnityBuilds(token) {
+    if (!unityEls.list) return;
+    const request = { action: "list" };
+    if (unityState.filter) request.channel = unityState.filter;
+    try {
+      const payload = await unityRequest(token, request);
+      unityState.rows = Array.isArray(payload.rows) ? payload.rows : [];
+      unityState.current = Array.isArray(payload.current) ? payload.current : [];
+      renderUnityBuilds();
+      renderUnityPreview();
+    } catch (error) {
+      unityEls.list.innerHTML = `<div class="small" style="color:#ff8f8f;">${escapeHtml(error?.message || "Could not load builds.")}</div>`;
+    }
+  }
+
+  function unityRowStatus(row) {
+    if (row.revoked_at) return "REVOKED";
+    if (row.is_authorized) {
+      if (row.policy === "dev_auto") {
+        const expires = row.expires_at ? new Date(row.expires_at) : null;
+        return expires && expires.getTime() < Date.now() ? "EXPIRED (DEV)" : "AUTHORIZED (DEV)";
+      }
+      return "AUTHORIZED";
+    }
+    return "NOT AUTHORIZED";
+  }
+
+  function isCurrentRelease(row) {
+    return unityState.current.some((c) =>
+      c.platform === row.platform && c.channel === row.channel && c.version === row.version);
+  }
+
+  function unityRowHtml(row) {
+    const status = unityRowStatus(row);
+    const authorized = !!row.is_authorized && !row.revoked_at;
+    const current = isCurrentRelease(row);
+    const buildId = escapeHtml(row.build_id || "");
+    const approval = authorized
+      ? `<button class="btn ghost" type="button" data-unity-revoke="${buildId}">Revoke</button>`
+      : `<button class="btn" type="button" data-unity-approve="${buildId}">Approve</button>`;
+    const activate = authorized && !current
+      ? `<button class="btn ghost" type="button" data-unity-current="${buildId}" data-unity-version="${escapeHtml(row.version || "")}" data-unity-platform="${escapeHtml(row.platform || "")}" data-unity-channel="${escapeHtml(row.channel || "")}">Make Current</button>`
+      : current ? `<span class="small" style="color:#8ff7b0;">CURRENT</span>` : "";
+    return `
+      <div class="panel" style="padding:10px;">
+        <div style="display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap;">
+          <div style="min-width:0;">
+            <div style="font-weight:900;">${escapeHtml(row.version || "?")} &middot; ${escapeHtml((row.platform || "").toUpperCase())} ${escapeHtml((row.channel || "").toUpperCase())}</div>
+            <div class="small" style="overflow-wrap:anywhere;">${status}${row.policy === "dev_auto" && row.expires_at ? ` &middot; expires ${formatDate(row.expires_at)}` : ""}</div>
+            <div class="small" style="overflow-wrap:anywhere;">build id <code>${buildId}</code></div>
+            <div class="small" style="overflow-wrap:anywhere;">exe <code>${escapeHtml(row.sha256 || "")}</code></div>
+            <div class="small" style="overflow-wrap:anywhere;">manifest <code>${escapeHtml(row.manifest_sha256 || "")}</code> &middot; protocol ${escapeHtml(String(row.protocol_version ?? ""))}</div>
+            <div class="small">created ${formatDate(row.created_at)}</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap;">${activate}${approval}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderUnityBuilds() {
+    if (!unityEls.list) return;
+    unityEls.filters.forEach((tab) => {
+      const active = (tab.dataset.unityFilter || "") === unityState.filter;
+      tab.classList.toggle("active", active);
+      tab.classList.toggle("ghost", !active);
+    });
+    if (!unityState.rows.length) {
+      unityEls.list.innerHTML = `<div class="small">No builds registered for this filter.</div>`;
+      return;
+    }
+    unityEls.list.innerHTML = unityState.rows.map(unityRowHtml).join("");
+  }
+
+  function renderUnityPreview() {
+    if (!unityEls.metaPreview) return;
+    const m = unityState.manifest;
+    const parts = [];
+    if (m) {
+      parts.push(`build id <code>${escapeHtml(m.buildId)}</code>`);
+      parts.push(`${escapeHtml(m.version)} &middot; ${escapeHtml((m.platform || "").toUpperCase())} ${escapeHtml((m.channel || "").toUpperCase())}`);
+      parts.push(`protocol ${escapeHtml(String(m.protocolVersion ?? 1))}`);
+      parts.push(`manifest <code>${escapeHtml(m.manifestSha256)}</code>`);
+    }
+    parts.push(unityState.exeSha256 ? `exe <code>${escapeHtml(unityState.exeSha256)}</code>` : "exe hash not computed yet");
+    unityEls.metaPreview.innerHTML = parts.join(" &middot; ");
+    const ready = !!(m && unityState.exeSha256);
+    if (unityEls.registerBtn) unityEls.registerBtn.disabled = !(ready && state.isAdmin);
+    if (unityEls.registerApproveBtn) unityEls.registerApproveBtn.disabled = !(ready && state.isAdmin);
+  }
+
+  async function handleUnityManifestFile(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const values = {};
+      for (const line of text.split(/\r?\n/)) {
+        if (line.trim() === "---") break;
+        const at = line.indexOf("=");
+        if (at > 0) values[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+      }
+      if (!values.buildId || !hashRe.test(values.manifestSha256 || "")) {
+        throw new Error("That does not look like a build manifest (buildId + manifestSha256 missing).");
+      }
+      unityState.manifest = {
+        buildId: values.buildId,
+        version: values.version || "",
+        platform: (values.platform || "windows").toLowerCase(),
+        channel: (values.channel || "dev").toLowerCase(),
+        manifestSha256: values.manifestSha256,
+        protocolVersion: Number(values.protocol || 1) || 1,
+        entries: Number(values.entries || 0)
+      };
+      if (unityEls.manifestTitle) unityEls.manifestTitle.textContent = `${file.name} loaded`;
+      setUnityStatus(`Manifest loaded: ${unityState.manifest.entries} files, ${unityState.manifest.channel} channel.`, "ok");
+      renderUnityPreview();
+    } catch (error) {
+      setUnityStatus(error?.message || "Could not read the manifest.", "error");
+    }
+  }
+
+  async function handleUnityExeFile(file) {
+    if (!file) return;
+    try {
+      setUnityStatus(`Computing SHA-256 of ${file.name}...`);
+      const hash = await sha256HexFromFile(file);
+      if (!hashRe.test(hash)) throw new Error("Computed hash is invalid.");
+      unityState.exeSha256 = hash;
+      if (unityEls.exeDropTitle) unityEls.exeDropTitle.textContent = `${file.name} hashed`;
+      setUnityStatus(`EXE hash ${shortHash(hash)}`, "ok");
+      renderUnityPreview();
+    } catch (error) {
+      setUnityStatus(error?.message || "Could not hash that file.", "error");
+    }
+  }
+
+  async function submitUnityBuild(alsoApprove) {
+    if (!state.isAdmin) return setUnityStatus("Not authorized.", "error");
+    const m = unityState.manifest;
+    if (!m || !unityState.exeSha256) return setUnityStatus("Load the manifest and the EXE first.", "error");
+    if (unityState.busy) return;
+
+    unityState.busy = true;
+    if (unityEls.registerBtn) unityEls.registerBtn.disabled = true;
+    if (unityEls.registerApproveBtn) unityEls.registerApproveBtn.disabled = true;
+    try {
+      const token = await VeilnetAuth.getToken();
+      if (!token) throw new Error("Session expired. Log in again.");
+
+      setUnityStatus(`Registering ${m.version} ${m.channel}...`);
+      const registered = await unityRequest(token, {
+        action: "register",
+        platform: m.platform,
+        channel: m.channel,
+        version: m.version,
+        buildId: m.buildId,
+        sha256: unityState.exeSha256,
+        manifestSha256: m.manifestSha256,
+        protocolVersion: m.protocolVersion
+      });
+      const buildId = registered?.row?.build_id || m.buildId;
+
+      if (alsoApprove) {
+        setUnityStatus("Approving...");
+        await unityRequest(token, { action: "approve", buildId });
+      }
+
+      setUnityStatus(alsoApprove ? "Build registered and approved." : "Build registered. Approve it to allow online play.", "ok");
+      await fetchUnityBuilds(token);
+    } catch (error) {
+      const message = String(error?.message || "Registration failed.");
+      setUnityStatus(/build_exists|already registered/i.test(message) ? `${message} Use Approve on the existing row.` : message, "error");
+    } finally {
+      unityState.busy = false;
+      renderUnityPreview();
+    }
+  }
+
+  async function mutateUnityBuild(action, buildId, extra) {
+    if (!state.isAdmin) return setUnityStatus("Not authorized.", "error");
+    try {
+      const token = await VeilnetAuth.getToken();
+      if (!token) throw new Error("Session expired. Log in again.");
+      setUnityStatus(`${action === "approve" ? "Approving" : "Revoking"} ${buildId}...`);
+      const payload = await unityRequest(token, { action, buildId, ...(extra || {}) });
+      if (payload?.currentReleaseUnsupported) {
+        setUnityStatus("Revoked. That version now has no authorized build on this channel.", "error");
+      } else {
+        setUnityStatus(`Build ${action === "approve" ? "approved" : "revoked"}.`, "ok");
+      }
+      await fetchUnityBuilds(token);
+    } catch (error) {
+      setUnityStatus(error?.message || `${action} failed.`, "error");
+    }
+  }
+
+  async function promoteUnityBuild(platform, channel, version) {
+    if (!state.isAdmin) return setUnityStatus("Not authorized.", "error");
+    try {
+      const token = await VeilnetAuth.getToken();
+      if (!token) throw new Error("Session expired. Log in again.");
+      await unityRequest(token, { action: "set-current", platform, channel, version });
+      setUnityStatus(`${version} is now the current ${channel} build.`, "ok");
+      await fetchUnityBuilds(token);
+    } catch (error) {
+      setUnityStatus(error?.message || "Could not set the current build.", "error");
+    }
+  }
+
+  function wireUnity() {
+    if (!unityEls.panel) return;
+
+    const pick = (input) => input && input.click();
+    unityEls.manifestDrop?.addEventListener("click", () => pick(unityEls.manifestInput));
+    unityEls.manifestDrop?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(unityEls.manifestInput); }
+    });
+    unityEls.exeDrop?.addEventListener("click", () => pick(unityEls.exeInput));
+    unityEls.exeDrop?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(unityEls.exeInput); }
+    });
+
+    const flash = (el) => {
+      if (!el) return;
+      el.style.borderColor = "var(--border-accent)";
+      setTimeout(() => { el.style.borderColor = "rgba(255,255,255,.22)"; }, 400);
+    };
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+
+    [unityEls.manifestDrop, unityEls.exeDrop].forEach((zone) => {
+      if (!zone) return;
+      zone.addEventListener("dragover", (e) => { stop(e); flash(zone); });
+      zone.addEventListener("drop", async (e) => {
+        stop(e);
+        const file = e.dataTransfer?.files?.[0] || null;
+        if (!file) return;
+        if (zone === unityEls.manifestDrop) await handleUnityManifestFile(file);
+        else await handleUnityExeFile(file);
+      });
+    });
+
+    unityEls.manifestInput?.addEventListener("change", async () => {
+      await handleUnityManifestFile(unityEls.manifestInput.files?.[0] || null);
+      unityEls.manifestInput.value = "";
+    });
+    unityEls.exeInput?.addEventListener("change", async () => {
+      await handleUnityExeFile(unityEls.exeInput.files?.[0] || null);
+      unityEls.exeInput.value = "";
+    });
+
+    unityEls.registerBtn?.addEventListener("click", () => submitUnityBuild(false));
+    unityEls.registerApproveBtn?.addEventListener("click", () => submitUnityBuild(true));
+    unityEls.refreshBtn?.addEventListener("click", async () => {
+      try {
+        const token = await VeilnetAuth.getToken();
+        if (!token) throw new Error("Session expired. Log in again.");
+        await fetchUnityBuilds(token);
+        setUnityStatus("Build list refreshed.");
+      } catch (error) {
+        setUnityStatus(error?.message || "Refresh failed.", "error");
+      }
+    });
+    unityEls.filters.forEach((tab) => tab.addEventListener("click", async () => {
+      unityState.filter = tab.dataset.unityFilter || "";
+      renderUnityBuilds();
+      try {
+        const token = await VeilnetAuth.getToken();
+        if (token) await fetchUnityBuilds(token);
+      } catch { /* the list already shows the failure */ }
+    }));
+    unityEls.list?.addEventListener("click", async (event) => {
+      const approve = event.target?.closest?.("[data-unity-approve]");
+      if (approve) return mutateUnityBuild("approve", approve.dataset.unityApprove);
+      const revoke = event.target?.closest?.("[data-unity-revoke]");
+      if (revoke) return mutateUnityBuild("revoke", revoke.dataset.unityRevoke);
+      const current = event.target?.closest?.("[data-unity-current]");
+      if (current) {
+        return promoteUnityBuild(
+          current.dataset.unityPlatform,
+          current.dataset.unityChannel,
+          current.dataset.unityVersion
+        );
+      }
+    });
+    renderUnityPreview();
   }
 
   function wireTabs() {
@@ -535,6 +862,7 @@
   });
   wireTabs();
   wireDropZone();
+  wireUnity();
   renderHashPanel();
   renderAccessKindTabs();
 
