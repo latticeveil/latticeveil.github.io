@@ -87,7 +87,6 @@ def load_registry():
             "prefix": str(entry.get("prefix") or ""),
             "kind": str(entry.get("kind") or "").strip().upper(),
             "order": int(entry.get("order", position + 1)),
-            "registered": True,
         })
     novels.sort(key=lambda item: (item["order"], item["id"]))
     return novels
@@ -133,14 +132,17 @@ def discover(registered):
     except OSError:
         return found
     for name in names:
-        if not FOLDER.fullmatch(name) or name.lower() in known:
-            continue
         folder = os.path.join(CHAPTERS, name)
         if not os.path.isdir(folder):
             continue
         files = md_files(folder)
         if not files:
-            print(f"  skipping chapters/{name}: no chapter files yet")
+            continue
+        if not FOLDER.fullmatch(name):
+            print(f"  warning: chapters/{name}/ has chapter files but cannot be a novel id; "
+                  "use letters, digits, - _ or . with no spaces — folder skipped")
+            continue
+        if name.lower() in known:
             continue
         prefix = file_prefix(files)
         title = prettify(name)
@@ -152,7 +154,6 @@ def discover(registered):
             "prefix": prefix,
             "kind": "",
             "order": 1000 + len(found),
-            "registered": False,
         })
         print(f"  new folder {name!r} registered as {title!r}")
     return found
@@ -167,7 +168,9 @@ def markdown_title(path, unit, number):
     """
     own_prefix = re.compile(rf"^{re.escape(unit)}\s*\d+\s*[:.\u2014-]?\s*", re.IGNORECASE)
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        # Not every file in a chapter folder is guaranteed to be clean UTF-8;
+        # a bad byte must not abort the whole push.
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 text = line.strip()
                 if not text:
@@ -220,6 +223,14 @@ def read_chapters(novel):
         path = os.path.join(folder, name)
         with open(path, "rb") as handle:
             raw = handle.read()
+        if not raw.strip():
+            print(f"  warning: chapters/{novel['id']}/{name} is empty; skipped")
+            continue
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError:
+            print(f"  warning: chapters/{novel['id']}/{name} is not valid UTF-8; "
+                  "the app may show broken characters")
         entries.append({
             "n": number,
             "file": name,

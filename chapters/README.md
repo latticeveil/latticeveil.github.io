@@ -39,9 +39,12 @@ requires touching it, and a folder with no entry still works.
 ## Rules the generator follows
 
 - One folder per novel; the folder name is the novel's id. Keep it to letters,
-  digits, `-`, `_` or `.` (no spaces).
+  digits, `-`, `_` or `.` (no spaces). A folder with chapter files but an
+  unusable name is skipped with a printed warning — rename it and push again.
 - Chapter files must end in `.md` and contain a number. `README.md`,
   `index.md` and files starting with `_` or `.` are ignored.
+- Empty files are skipped with a warning, and a file that is not valid UTF-8
+  is still listed but warns that the app may show broken characters.
 - Duplicate numbers in one folder keep the first file and print a warning.
 - The reading title comes from the first `# ` heading in the file, falling
   back to the website's own title or "UNIT 01".
