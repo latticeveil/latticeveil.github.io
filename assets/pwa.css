@@ -1,0 +1,178 @@
+/* LatticeVeil installable-app chrome.
+   The floating install control and its sheet match the reader's black/cyan
+   theme, and standalone mode pads the fixed header for phone safe areas. */
+
+.lv-install {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right, 14px));
+    bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 14px));
+    z-index: 9990;
+    display: none;
+    align-items: stretch;
+    gap: 0;
+    background: rgba(0, 0, 0, 0.86);
+    border: 1px solid rgba(56, 225, 255, 0.55);
+    border-radius: 999px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 14px rgba(56, 225, 255, 0.14);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    overflow: hidden;
+    font-family: 'Press Start 2P', 'Inter', sans-serif;
+}
+
+.lv-install.is-visible {
+    display: inline-flex;
+}
+
+.lv-install-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 15px;
+    background: transparent;
+    border: 0;
+    color: #38e1ff;
+    font-family: inherit;
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.lv-install-main:hover,
+.lv-install-main:focus-visible {
+    background: rgba(56, 225, 255, 0.12);
+    outline: none;
+}
+
+.lv-install-mark {
+    width: 12px;
+    height: 12px;
+    border: 1px solid #38e1ff;
+    border-radius: 2px;
+    position: relative;
+    flex: none;
+}
+
+.lv-install-mark::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 2px;
+    width: 1px;
+    height: 6px;
+    background: #38e1ff;
+    transform: translateX(-50%);
+    box-shadow: 6px 0 0 #38e1ff, -6px 0 0 #38e1ff;
+}
+
+.lv-install-dismiss {
+    border: 0;
+    border-left: 1px solid rgba(56, 225, 255, 0.28);
+    background: transparent;
+    color: rgba(56, 225, 255, 0.7);
+    font-size: 0.95rem;
+    line-height: 1;
+    padding: 0 11px;
+    cursor: pointer;
+}
+
+.lv-install-dismiss:hover {
+    color: #38e1ff;
+    background: rgba(56, 225, 255, 0.1);
+}
+
+/* Odds are the reader's header already fills the top of a phone screen, so keep
+   the install control clear of the header controls. */
+@media (max-width: 480px) {
+    .lv-install-text {
+        display: none;
+    }
+
+    .lv-install-main {
+        padding: 11px 13px;
+    }
+}
+
+.lv-install-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 9995;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.lv-install-sheet.is-open {
+    display: flex;
+}
+
+.lv-install-card {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    background: #050505;
+    border: 1px solid rgba(56, 225, 255, 0.4);
+    border-radius: 10px;
+    padding: 26px 22px 22px;
+    color: #cccccc;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+.lv-install-card h2 {
+    margin: 0 0 16px;
+    font-family: 'Press Start 2P', 'Inter', sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: #38e1ff;
+}
+
+.lv-install-steps {
+    margin: 0;
+    padding-left: 20px;
+    font-family: 'Merriweather', 'Inter', sans-serif;
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.lv-install-steps li + li {
+    margin-top: 10px;
+}
+
+.lv-install-close {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    background: transparent;
+    border: 0;
+    color: #888888;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.lv-install-close:hover {
+    color: #38e1ff;
+}
+
+/* Installed app: respect notches and hide browser-only spacing. */
+body.app-standalone {
+    padding-top: 0;
+}
+
+body.app-standalone .reader-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
+body.app-standalone .reader-container {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+}
+
+html.lv-app-standalone body {
+    overscroll-behavior-y: contain;
+}

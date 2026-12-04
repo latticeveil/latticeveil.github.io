@@ -76,30 +76,37 @@ class EnhancedUIManager {
     setupContinueReading() {
         // Make continueReading function globally available
         window.continueReading = function() {
-            const lastChapter = localStorage.getItem('reader_chapter') || '1';
-            const lastScroll = localStorage.getItem(`reader_scroll_ch${lastChapter}`) || '0';
+            const saved = window.LVPosition ? window.LVPosition.get('echoes') : null;
+            const lastChapter = saved && saved.chapter > 0
+                ? saved.chapter
+                : (parseInt(localStorage.getItem('reader_chapter') || '1', 10) || 1);
+            const lastScroll = saved && saved.scroll > 0
+                ? saved.scroll
+                : (parseInt(localStorage.getItem(`reader_scroll_ch${lastChapter}`) || '0', 10) || 0);
 
-            localStorage.setItem('reader_return_context', JSON.stringify({
-                chapter: parseInt(lastChapter, 10),
-                scroll: parseInt(lastScroll, 10) || 0,
-                timestamp: Date.now()
-            }));
+            if (window.LVPosition) {
+                window.LVPosition.set('echoes', lastChapter, lastScroll);
+            }
 
-            window.location.href = `./echoes.html?chapter=${lastChapter}`;
+            // The reader restores the saved frame itself; no ?chapter= in the URL.
+            window.location.href = './echoes';
         };
 
         // Orin Odyssey continue reading
         window.continueOdysseyReading = function() {
-            const lastChapter = localStorage.getItem('orinOdysseyProgress') || '1';
-            const lastScroll = localStorage.getItem(`orinOdyssey_scroll_ch${lastChapter}`) || '0';
+            const saved = window.LVPosition ? window.LVPosition.get('odyssey') : null;
+            const lastChapter = saved && saved.chapter > 0
+                ? saved.chapter
+                : (parseInt(localStorage.getItem('orinOdysseyProgress') || '1', 10) || 1);
+            const lastScroll = saved && saved.scroll > 0
+                ? saved.scroll
+                : (parseInt(localStorage.getItem(`orinOdyssey_scroll_ch${lastChapter}`) || '0', 10) || 0);
 
-            localStorage.setItem('orinOdyssey_return_context', JSON.stringify({
-                chapter: parseInt(lastChapter, 10),
-                scroll: parseInt(lastScroll, 10) || 0,
-                timestamp: Date.now()
-            }));
+            if (window.LVPosition) {
+                window.LVPosition.set('odyssey', lastChapter, lastScroll);
+            }
 
-            window.location.href = `./odyssey.html?chapter=${lastChapter}`;
+            window.location.href = './odyssey';
         };
 
         window.openReaderChapter = function(chapterNum) {
@@ -107,15 +114,14 @@ class EnhancedUIManager {
             const savedScroll = parseInt(localStorage.getItem(`reader_scroll_ch${normalizedChapter}`) || '0', 10) || 0;
             const highestSeen = parseInt(localStorage.getItem('reader_highest_chapter_seen') || '0', 10) || 0;
 
-            localStorage.setItem('reader_chapter', String(normalizedChapter));
             localStorage.setItem('reader_highest_chapter_seen', String(Math.max(highestSeen, normalizedChapter)));
-            localStorage.setItem('reader_return_context', JSON.stringify({
-                chapter: normalizedChapter,
-                scroll: savedScroll,
-                timestamp: Date.now()
-            }));
+            if (window.LVPosition) {
+                window.LVPosition.set('echoes', normalizedChapter, savedScroll);
+            } else {
+                localStorage.setItem('reader_chapter', String(normalizedChapter));
+            }
 
-            window.location.href = `./echoes.html?chapter=${normalizedChapter}`;
+            window.location.href = './echoes';
         };
 
         // Orin Odyssey chapter opening
@@ -124,15 +130,14 @@ class EnhancedUIManager {
             const savedScroll = parseInt(localStorage.getItem(`orinOdyssey_scroll_ch${normalizedChapter}`) || '0', 10) || 0;
             const highestSeen = parseInt(localStorage.getItem('orinOdyssey_highest_chapter_seen') || '0', 10) || 0;
 
-            localStorage.setItem('orinOdysseyProgress', String(normalizedChapter));
             localStorage.setItem('orinOdyssey_highest_chapter_seen', String(Math.max(highestSeen, normalizedChapter)));
-            localStorage.setItem('orinOdyssey_return_context', JSON.stringify({
-                chapter: normalizedChapter,
-                scroll: savedScroll,
-                timestamp: Date.now()
-            }));
+            if (window.LVPosition) {
+                window.LVPosition.set('odyssey', normalizedChapter, savedScroll);
+            } else {
+                localStorage.setItem('orinOdysseyProgress', String(normalizedChapter));
+            }
 
-            window.location.href = `./odyssey.html?chapter=${normalizedChapter}`;
+            window.location.href = './odyssey';
         };
 
         // Novel dropdown functionality

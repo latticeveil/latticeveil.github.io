@@ -34,6 +34,35 @@ const state = {
 
 const objectStateKeys = new Set(['panelPosition', 'highlightToolbarPosition']);
 
+// Reading position helpers. LVPosition (assets/reader-position.js) keeps the
+// chapter per book in localStorage, IndexedDB and a cookie, so a phone that
+// drops one copy still reopens where the reader left off.
+function readerScrollKey(chapterNum = state.chapter) {
+    if (window.LVPosition && typeof window.LVPosition.scrollKey === 'function') {
+        return window.LVPosition.scrollKey(chapterNum);
+    }
+    return `reader_scroll_ch${chapterNum}`;
+}
+
+function saveReaderPosition(scrollValue = window.scrollY) {
+    const scroll = Math.max(0, parseInt(scrollValue, 10) || 0);
+    if (window.LVPosition) {
+        window.LVPosition.set(null, state.chapter, scroll);
+        return;
+    }
+    localStorage.setItem(readerScrollKey(state.chapter), String(scroll));
+    localStorage.setItem('reader_chapter', String(state.chapter));
+}
+
+function queueReaderPosition(scrollValue = window.scrollY) {
+    const scroll = Math.max(0, parseInt(scrollValue, 10) || 0);
+    if (window.LVPosition) {
+        window.LVPosition.queue(null, state.chapter, scroll);
+        return;
+    }
+    localStorage.setItem(readerScrollKey(state.chapter), String(scroll));
+}
+
 function getTtsStorageKey(type, chapterNum = state.chapter) {
     return `reader_tts_${type}_ch${chapterNum}`;
 }
@@ -521,7 +550,7 @@ window.togglePanel = function(id, options = {}) {
         
         // Update URL state
         const url = new URL(window.location);
-        url.searchParams.set('chapter', state.chapter);
+        url.searchParams.delete('chapter');
         if (id === 'settingsPanel') url.searchParams.set('settings', '1');
         else if (id === 'helpPanel') url.searchParams.set('help', '1');
         else if (id === 'downloadPanel') url.searchParams.set('download', '1');
@@ -534,7 +563,7 @@ window.togglePanel = function(id, options = {}) {
         }
     } else {
         const url = new URL(window.location);
-        url.searchParams.set('chapter', state.chapter);
+        url.searchParams.delete('chapter');
         url.searchParams.delete('settings');
         url.searchParams.delete('help');
         url.searchParams.delete('download');
@@ -916,8 +945,7 @@ function generateHTML(payload) {
     console.log(`RETURN button: Saving chapter ${currentChapter}, scroll ${currentScroll}px`);
     
     // Ensure scroll position is saved
-    localStorage.setItem(`reader_scroll_ch${currentChapter}`, currentScroll);
-    localStorage.setItem('reader_chapter', String(currentChapter));
+    saveReaderPosition(currentScroll);
     
     // Save return context for when user comes back
     localStorage.setItem('reader_return_context', JSON.stringify({
@@ -1008,7 +1036,7 @@ window.switchChapter = function(num, autoScroll = false, options = {}) {
     const outgoingScroll = window.scrollY;
 
     if (previousChapter) {
-        localStorage.setItem(`reader_scroll_ch${previousChapter}`, String(outgoingScroll));
+        localStorage.setItem(readerScrollKey(previousChapter), String(outgoingScroll));
         console.log(`Switching away: saved scroll for chapter ${previousChapter}: ${outgoingScroll}px`);
     }
 
@@ -1021,11 +1049,17 @@ window.switchChapter = function(num, autoScroll = false, options = {}) {
 
     state.chapter = num;
     loadChapterTtsState(num);
-    localStorage.setItem('reader_chapter', String(num));
+    if (window.LVPosition) {
+        const restoredScroll = parseInt(localStorage.getItem(readerScrollKey(num)) || '0', 10) || 0;
+        window.LVPosition.set(null, num, restoredScroll);
+    } else {
+        localStorage.setItem('reader_chapter', String(num));
+    }
     markReaderChapterSeen(num);
     try {
         const url = new URL(window.location);
-        url.searchParams.set('chapter', num);
+        // The chapter lives in storage and history.state now, never in the URL.
+        url.searchParams.delete('chapter');
         url.searchParams.delete('settings');
         url.searchParams.delete('help');
         url.searchParams.delete('download');
@@ -1038,11 +1072,11 @@ window.switchChapter = function(num, autoScroll = false, options = {}) {
         }
     } catch(e) {}
     
-    document.querySelectorAll('section[data-chapter]').forEach(s => s.style.display = 'none');
     const ch = document.querySelector(`section[data-chapter="${num}"]`);
     if (ch) {
+        document.querySelectorAll('section[data-chapter]').forEach(s => s.style.display = 'none');
         ch.style.display = 'block';
-        const rawSavedScroll = localStorage.getItem(`reader_scroll_ch${num}`);
+        const rawSavedScroll = localStorage.getItem(readerScrollKey(num));
         const savedScroll = rawSavedScroll !== null ? parseInt(rawSavedScroll, 10) || 0 : null;
         const scrollToChapterStart = () => {
             const chapterHeader = ch.querySelector('.chapter-title-wrap') || ch;
@@ -1156,63 +1190,45 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // 6. URL Sync
     const urlParams = new URLSearchParams(window.location.search);
-    const chParam = urlParams.get('chapter');
+    const chParam = parseInt(urlParams.get('chapter') || '', 10);
     const setParam = urlParams.get('settings');
     const helpParam = urlParams.get('help');
     const downloadParam = urlParams.get('download');
     const charactersParam = urlParams.get('characters');
     const notesParam = urlParams.get('notes');
-    
-    if (chParam) {
-        // Check if user is returning from main site with chapter parameter
-        const returnContext = localStorage.getItem('reader_return_context');
-        console.log('Page load: Checking return context with chapter param:', returnContext);
-        if (returnContext) {
-            const context = JSON.parse(returnContext);
-            console.log('Page load: Found return context with chapter param:', context);
-            const requestedChapter = parseInt(chParam, 10);
-            // Only restore if it's recent (within 30 minutes)
-            if (Date.now() - context.timestamp < 30 * 60 * 1000 && context.chapter === requestedChapter) {
-                console.log(`Page load: Prioritizing return context - restoring chapter ${context.chapter} with scroll ${context.scroll}px`);
-                switchChapter(context.chapter, true, { updateHistory: false });
-                // Clear the return context after using it
-                localStorage.removeItem('reader_return_context');
-            } else {
-                console.log('Page load: Chapter parameter takes priority over stale or mismatched return context');
-                switchChapter(requestedChapter, false, { updateHistory: false });
-                localStorage.removeItem('reader_return_context');
+
+    const restoreChapter = (chapterNum) => {
+        const target = Math.max(1, parseInt(chapterNum, 10) || 1);
+        console.log(`Page load: restoring chapter ${target}`);
+        switchChapter(target, false, { updateHistory: false });
+    };
+
+    // A deep link (?chapter=N) still wins and is stripped from the address bar
+    // right after. Without one the stored position is the only source of truth,
+    // so a reader opened from the installed app or the bare path stays put
+    // instead of dropping back to chapter 1.
+    if (Number.isFinite(chParam) && chParam > 0) {
+        restoreChapter(chParam);
+    } else if (window.LVPosition) {
+        const immediate = window.LVPosition.get();
+        restoreChapter(immediate && immediate.chapter > 0 ? immediate.chapter : 1);
+        window.LVPosition.load().then((saved) => {
+            if (!saved || !(saved.chapter > 0)) return;
+            if (saved.scroll > 0) {
+                localStorage.setItem(readerScrollKey(saved.chapter), String(saved.scroll));
             }
-        } else {
-            console.log('Page load: No return context, using chapter parameter');
-            switchChapter(parseInt(chParam), false, { updateHistory: false });
-        }
-    }
-    else {
-        // Check if user is returning from main site
-        const returnContext = localStorage.getItem('reader_return_context');
-        console.log('Page load: Checking return context:', returnContext);
-        if (returnContext) {
-            const context = JSON.parse(returnContext);
-            console.log('Page load: Found return context:', context);
-            // Only restore if it's recent (within 30 minutes)
-            if (Date.now() - context.timestamp < 30 * 60 * 1000) {
-                console.log(`Page load: Restoring chapter ${context.chapter} with scroll ${context.scroll}px`);
-                switchChapter(context.chapter, true, { updateHistory: false });
-                // Clear the return context after using it
-                localStorage.removeItem('reader_return_context');
-            } else {
-                console.log('Page load: Return context too old, starting at chapter 1');
-                switchChapter(1, true, { updateHistory: false });
-                localStorage.removeItem('reader_return_context');
+            if (saved.chapter !== state.chapter) {
+                restoreChapter(saved.chapter);
             }
-        } else {
-            console.log('Page load: No return context, starting at chapter 1');
-            switchChapter(1, true, { updateHistory: false });
-        }
+        }).catch(() => {});
+    } else {
+        const legacyChapter = parseInt(localStorage.getItem('reader_chapter') || '0', 10) || 0;
+        restoreChapter(legacyChapter > 0 ? legacyChapter : 1);
     }
 
     try {
         const initialUrl = new URL(window.location);
+        initialUrl.searchParams.delete('chapter');
         initialUrl.searchParams.delete('settings');
         initialUrl.searchParams.delete('help');
         initialUrl.searchParams.delete('download');
@@ -1570,8 +1586,7 @@ function setupEventListeners() {
 
     window.addEventListener('scroll', () => {
         state.scroll = window.scrollY;
-        localStorage.setItem(`reader_scroll_ch${state.chapter}`, state.scroll);
-        console.log(`Saved scroll for chapter ${state.chapter}: ${state.scroll}px`);
+        queueReaderPosition(state.scroll);
         const progress = (window.scrollY / (document.documentElement.scrollHeight - window.innerHeight)) * 100;
         const bar = document.getElementById('progressBar'); if(bar) bar.style.width = progress + '%';
         

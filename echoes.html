@@ -9,9 +9,17 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <link rel="stylesheet" href="assets/reader.css?v=20260824-title-layer">
+    <link rel="stylesheet" href="assets/pwa.css?v=20261204-app">
+    <script src="assets/reader-position.js?v=20261204-app"></script>
+    <link rel="manifest" href="manifest-echoes.webmanifest">
+    <link rel="apple-touch-icon" href="assets/app/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Echoes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#000000">
 </head>
-<body class="theme-oled font-serif">
+<body class="theme-oled font-serif" data-book="echoes">
 
     <!-- Fixed Header -->
     <header class="reader-header">
@@ -91,7 +99,7 @@
                 </div>
                 <div id="frame01Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=2" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(2);">CONTINUE TO FRAME 02</a>
+                    <a href="#ch-2" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(2);">CONTINUE TO FRAME 02</a>
                 </div>
             </section>
 
@@ -102,7 +110,7 @@
                 </div>
                 <div id="frame02Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=3" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(3);">CONTINUE TO FRAME 03</a>
+                    <a href="#ch-3" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(3);">CONTINUE TO FRAME 03</a>
                 </div>
             </section>
 
@@ -113,7 +121,7 @@
                 </div>
                 <div id="frame03Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=4" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(4);">CONTINUE TO FRAME 04</a>
+                    <a href="#ch-4" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(4);">CONTINUE TO FRAME 04</a>
                 </div>
             </section>
 
@@ -124,7 +132,7 @@
                 </div>
                 <div id="frame04Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=5" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(5);">CONTINUE TO FRAME 05</a>
+                    <a href="#ch-5" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(5);">CONTINUE TO FRAME 05</a>
                 </div>
             </section>
 
@@ -135,7 +143,7 @@
                 </div>
                 <div id="frame05Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=6" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(6);">CONTINUE TO FRAME 06</a>
+                    <a href="#ch-6" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(6);">CONTINUE TO FRAME 06</a>
                 </div>
             </section>
 
@@ -146,7 +154,7 @@
                 </div>
                 <div id="frame06Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=7" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(7);">CONTINUE TO FRAME 07</a>
+                    <a href="#ch-7" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(7);">CONTINUE TO FRAME 07</a>
                 </div>
             </section>
 
@@ -157,7 +165,7 @@
                 </div>
                 <div id="frame07Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=8" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(8);">CONTINUE TO FRAME 08</a>
+                    <a href="#ch-8" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(8);">CONTINUE TO FRAME 08</a>
                 </div>
             </section>
 
@@ -168,7 +176,7 @@
                 </div>
                 <div id="frame08Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=9" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(9);">CONTINUE TO FRAME 09</a>
+                    <a href="#ch-9" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(9);">CONTINUE TO FRAME 09</a>
                 </div>
             </section>
 
@@ -179,7 +187,7 @@
                 </div>
                 <div id="frame09Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=10" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(10);">CONTINUE TO FRAME 10</a>
+                    <a href="#ch-10" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(10);">CONTINUE TO FRAME 10</a>
                 </div>
             </section>
 
@@ -190,7 +198,7 @@
                 </div>
                 <div id="frame10Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=11" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(11);">CONTINUE TO FRAME 11</a>
+                    <a href="#ch-11" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(11);">CONTINUE TO FRAME 11</a>
                 </div>
             </section>
 
@@ -201,7 +209,7 @@
                 </div>
                 <div id="frame11Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=12" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(12);">CONTINUE TO FRAME 12</a>
+                    <a href="#ch-12" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(12);">CONTINUE TO FRAME 12</a>
                 </div>
             </section>
 
@@ -212,7 +220,7 @@
                 </div>
                 <div id="frame12Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=13" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(13);">CONTINUE TO FRAME 13</a>
+                    <a href="#ch-13" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(13);">CONTINUE TO FRAME 13</a>
                 </div>
             </section>
 
@@ -223,7 +231,7 @@
                 </div>
                 <div id="frame13Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=14" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(14);">CONTINUE TO FRAME 14</a>
+                    <a href="#ch-14" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(14);">CONTINUE TO FRAME 14</a>
                 </div>
             </section>
 
@@ -234,7 +242,7 @@
                 </div>
                 <div id="frame14Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=15" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(15);">CONTINUE TO FRAME 15</a>
+                    <a href="#ch-15" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(15);">CONTINUE TO FRAME 15</a>
                 </div>
             </section>
 
@@ -245,7 +253,7 @@
                 </div>
                 <div id="frame15Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=16" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(16);">CONTINUE TO FRAME 16</a>
+                    <a href="#ch-16" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(16);">CONTINUE TO FRAME 16</a>
                 </div>
             </section>
 
@@ -256,7 +264,7 @@
                 </div>
                 <div id="frame16Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=17" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(17);">CONTINUE TO FRAME 17</a>
+                    <a href="#ch-17" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(17);">CONTINUE TO FRAME 17</a>
                 </div>
             </section>
 
@@ -267,7 +275,7 @@
                 </div>
                 <div id="frame17Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=18" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(18);">CONTINUE TO FRAME 18</a>
+                    <a href="#ch-18" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(18);">CONTINUE TO FRAME 18</a>
                 </div>
             </section>
 
@@ -278,7 +286,7 @@
                 </div>
                 <div id="frame18Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=19" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(19);">CONTINUE TO FRAME 19</a>
+                    <a href="#ch-19" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(19);">CONTINUE TO FRAME 19</a>
                 </div>
             </section>
 
@@ -289,7 +297,7 @@
                 </div>
                 <div id="frame19Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=20" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(20);">CONTINUE TO FRAME 20</a>
+                    <a href="#ch-20" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(20);">CONTINUE TO FRAME 20</a>
                 </div>
             </section>
 
@@ -300,7 +308,7 @@
                 </div>
                 <div id="frame20Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=21" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(21);">CONTINUE TO FRAME 21</a>
+                    <a href="#ch-21" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(21);">CONTINUE TO FRAME 21</a>
                 </div>
             </section>
 
@@ -311,7 +319,7 @@
                 </div>
                 <div id="frame21Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=22" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(22);">CONTINUE TO FRAME 22</a>
+                    <a href="#ch-22" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(22);">CONTINUE TO FRAME 22</a>
                 </div>
             </section>
 
@@ -322,7 +330,7 @@
                 </div>
                 <div id="frame22Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=23" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(23);">CONTINUE TO FRAME 23</a>
+                    <a href="#ch-23" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(23);">CONTINUE TO FRAME 23</a>
                 </div>
             </section>
 
@@ -333,7 +341,7 @@
                 </div>
                 <div id="frame23Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=24" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(24);">CONTINUE TO FRAME 24</a>
+                    <a href="#ch-24" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(24);">CONTINUE TO FRAME 24</a>
                 </div>
             </section>
 
@@ -344,7 +352,7 @@
                 </div>
                 <div id="frame24Content"></div>
                 <div class="chapter-nav-wrap">
-                    <a href="?chapter=25" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(25);">CONTINUE TO FRAME 25</a>
+                    <a href="#ch-25" class="chapter-nav-btn" onclick="event.preventDefault(); switchChapter(25);">CONTINUE TO FRAME 25</a>
                 </div>
             </section>
 
@@ -799,6 +807,13 @@
             }
         }
 
+        if (window.LVPosition) {
+            const storedPosition = window.LVPosition.get('echoes');
+            if (storedPosition && storedPosition.chapter > 0) {
+                return storedPosition.chapter;
+            }
+        }
+
         const storedChapter = parseInt(localStorage.getItem('reader_chapter') || '', 10);
         if (!Number.isNaN(storedChapter) && storedChapter > 0) {
             return storedChapter;
@@ -869,7 +884,10 @@
             return;
         }
 
-        window.location.href = `${window.location.pathname}?chapter=${chapterNum}`;
+        if (window.LVPosition) {
+            window.LVPosition.set('echoes', chapterNum, 0);
+        }
+        window.location.href = window.location.pathname;
     }
     
     function toggleChapterSelector() {
@@ -1028,6 +1046,7 @@
     });
     </script>
     
-    <script src="assets/reader.js?v=20260602a"></script>
+    <script src="assets/reader.js?v=20261204-position"></script>
+    <script src="assets/pwa-install.js?v=20261204-app"></script>
 </body>
 </html>

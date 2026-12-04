@@ -8,9 +8,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Merriweather:wght@300;400;700&family=Inter:wght@400;600&family=VT323&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="assets/odyssey-discovery.js"></script>
+    <script src="assets/odyssey-discovery.js?v=20261204-app"></script>
     <link rel="stylesheet" href="assets/reader.css?v=20260824-title-layer">
-    <meta name="theme-color" content="#000000">
+    <link rel="stylesheet" href="assets/pwa.css?v=20261204-app">
+    <script src="assets/reader-position.js?v=20261204-app"></script>
+    <link rel="manifest" href="manifest-odyssey.webmanifest">
+    <link rel="apple-touch-icon" href="assets/app/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Odyssey">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#8B4513">
     <style>
         :root {
             --odyssey-primary: #8B4513;
@@ -82,7 +90,7 @@
         }
     </style>
 </head>
-<body class="theme-oled font-serif">
+<body class="theme-oled font-serif" data-book="odyssey">
 
     <!-- Fixed Header -->
     <header class="reader-header">
@@ -572,7 +580,17 @@
             }
         }
 
-        const storedChapter = parseInt(localStorage.getItem('orinOdyssey_chapter') || '', 10);
+        if (window.LVPosition) {
+            const storedPosition = window.LVPosition.get('odyssey');
+            if (storedPosition && storedPosition.chapter > 0) {
+                return storedPosition.chapter;
+            }
+        }
+
+        const storedChapter = parseInt(
+            localStorage.getItem('orinOdysseyProgress') || localStorage.getItem('orinOdyssey_chapter') || '',
+            10
+        );
         if (!Number.isNaN(storedChapter) && storedChapter > 0) {
             return storedChapter;
         }
@@ -631,18 +649,39 @@
         });
     }
 
-    function switchToChapter(chapterNum) {
+    async function switchToChapter(chapterNum) {
+        const target = Math.max(1, parseInt(chapterNum, 10) || 1);
         // Close dropdown first
-        document.getElementById('chapterDropdown').style.display = 'none';
+        const dropdown = document.getElementById('chapterDropdown');
+        if (dropdown) dropdown.style.display = 'none';
 
         if (typeof window.switchChapter === 'function') {
-            window.switchChapter(chapterNum);
-            markReaderChapterSeen(chapterNum);
-            updateReaderReleaseBadges();
+            // reader.js owns chapter state, the saved position and the URL; its
+            // wrapper loads the knot text before the section is revealed.
+            window.switchChapter(target, false, { updateHistory: false });
             return;
         }
 
-        window.location.href = `${window.location.pathname}?chapter=${chapterNum}`;
+        if (typeof window.__odysseyLoadKnot === 'function') {
+            await window.__odysseyLoadKnot(target);
+        }
+        document.querySelectorAll('section[data-chapter]').forEach(section => {
+            section.style.display = 'none';
+        });
+        const targetSection = document.getElementById(`ch-${target}`);
+        if (targetSection) targetSection.style.display = 'block';
+
+        markReaderChapterSeen(target);
+        updateReaderReleaseBadges();
+        updateChapterLabel(target);
+
+        if (window.LVPosition) {
+            window.LVPosition.set('odyssey', target, 0);
+        }
+        // Keep the address bar clean: the knot lives in storage, not the query.
+        const url = new URL(window.location);
+        url.searchParams.delete('chapter');
+        window.history.replaceState({ readerView: true, chapter: target, panel: null }, '', url);
     }
     
     function toggleChapterSelector() {
@@ -744,6 +783,19 @@
     
     // Initialize on load
     document.addEventListener('DOMContentLoaded', async function() {
+        // Load the knot text before reader.js swaps sections, so history
+        // navigation and the dropdown never land on a blank knot and always
+        // persist the knot the reader is actually looking at.
+        const readerSwitchChapter = window.switchChapter;
+        if (typeof readerSwitchChapter === 'function') {
+            window.switchChapter = async function(num, autoScroll, options) {
+                if (typeof window.__odysseyLoadKnot === 'function') {
+                    await window.__odysseyLoadKnot(Math.max(1, parseInt(num, 10) || 1));
+                }
+                return readerSwitchChapter.apply(this, arguments);
+            };
+        }
+
         // Initialize discovery system and populate UI
         async function initializeOdysseyReader() {
             try {
@@ -799,23 +851,21 @@
                     bookContent.appendChild(section);
                 });
 
-                // Load requested chapter
-                const requestedChapter = getRequestedChapterNumber();
-                await loadKnotContent(requestedChapter);
-                
-                // Explicitly show the requested section to prevent race condition with reader.js
-                document.querySelectorAll('section[data-chapter]').forEach(section => {
-                    section.style.display = 'none';
-                });
-                const targetSection = document.getElementById(`ch-${requestedChapter}`);
-                if (targetSection) {
-                    targetSection.style.display = 'block';
+                // Open the saved knot through the reader so the position is
+                // stored and the address bar stays on /odyssey.
+                const savedChapter = getRequestedChapterNumber();
+                const highestKnot = window.odysseyDiscovery.getHighestKnotNumber() || 1;
+                const requestedChapter = Math.max(1, Math.min(savedChapter, highestKnot));
+                await switchToChapter(requestedChapter);
+
+                // Offline the probe stops early, so a short list is not proof
+                // the reader's knot is gone: keep the saved place untouched.
+                if (requestedChapter !== savedChapter &&
+                    window.odysseyDiscovery.stoppedOffline &&
+                    window.LVPosition) {
+                    window.LVPosition.set('odyssey', savedChapter, 0);
                 }
-                
-                // Update UI
-                updateChapterLabel(requestedChapter);
-                updateReaderReleaseBadges();
-                
+
                 requestAnimationFrame(() => syncVisibleChapterLabel(requestedChapter));
                 setTimeout(() => syncVisibleChapterLabel(requestedChapter), 120);
 
@@ -826,11 +876,20 @@
 
         // Load knot content and update title
         async function loadKnotContent(chapterNum) {
-            const content = await window.odysseyDiscovery.loadKnotContent(chapterNum);
+            // A chapter restore can ask for text before the first probe finishes.
+            if (window.odysseyDiscovery.getDiscoveredKnots().length === 0) {
+                await window.odysseyDiscovery.discoverKnots();
+            }
+
+            const available = window.odysseyDiscovery.getHighestKnotNumber();
+            const target = Math.max(1, Math.min(parseInt(chapterNum, 10) || 1, available || 1));
+
+            const content = await window.odysseyDiscovery.loadKnotContent(target);
             if (!content) {
-                console.error(`Failed to load KNOT ${chapterNum}`);
+                console.warn(`KNOT ${target} is not available`);
                 return;
             }
+            chapterNum = target;
 
             const contentDiv = document.getElementById(`knot${chapterNum.toString().padStart(2, '0')}Content`);
             const section = document.getElementById(`ch-${chapterNum}`);
@@ -869,39 +928,17 @@
             }
         }
 
-        // Override switchToChapter to use dynamic loading
-        const originalSwitchToChapter = window.switchToChapter;
-        window.switchToChapter = async function(chapterNum) {
-            // Close dropdown first
-            document.getElementById('chapterDropdown').style.display = 'none';
 
-            // Load the chapter content
-            await loadKnotContent(chapterNum);
-            
-            // Show the section
-            document.querySelectorAll('section[data-chapter]').forEach(section => {
-                section.style.display = 'none';
-            });
-            const targetSection = document.getElementById(`ch-${chapterNum}`);
-            if (targetSection) {
-                targetSection.style.display = 'block';
-            }
-
-            markReaderChapterSeen(chapterNum);
-            updateReaderReleaseBadges();
-            updateChapterLabel(chapterNum);
-            
-            // Update URL without reload
-            const url = new URL(window.location);
-            url.searchParams.set('chapter', chapterNum);
-            window.history.pushState({ chapter: chapterNum }, '', url);
-        };
+        // Exposed so any chapter change (dropdown, history, reader restore)
+        // can load the knot text before the section is revealed.
+        window.__odysseyLoadKnot = loadKnotContent;
 
         // Initialize the reader
         initializeOdysseyReader();
     });
     </script>
     
-    <script src="assets/reader.js?v=20260602a"></script>
+    <script src="assets/reader.js?v=20261204-position"></script>
+    <script src="assets/pwa-install.js?v=20261204-app"></script>
 </body>
 </html>
