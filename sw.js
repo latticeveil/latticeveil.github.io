@@ -2,7 +2,7 @@
  * Network first for pages and chapter text so a live update always wins;
  * cache first for the static shell so the app still opens with no signal.
  */
-const CACHE_VERSION = 'latticeveil-reader-v2';
+const CACHE_VERSION = 'latticeveil-reader-v4';
 const SHELL_CACHE = CACHE_VERSION + '-shell';
 const CHAPTER_CACHE = CACHE_VERSION + '-chapters';
 

@@ -94,6 +94,19 @@
     }
 }
 
+/* Android download banner: the label has to stay readable on a phone. */
+.lv-install-app .lv-install-main {
+    text-decoration: none;
+}
+
+@media (max-width: 480px) {
+    .lv-install-app .lv-install-text {
+        display: inline;
+        font-size: 0.55rem;
+        letter-spacing: 0.04em;
+    }
+}
+
 .lv-install-sheet {
     position: fixed;
     inset: 0;

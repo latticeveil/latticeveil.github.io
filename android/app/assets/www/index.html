@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>LatticeVeil Reader</title>
+<link rel="stylesheet" href="book.css">
+</head>
+<body data-theme="night">
+
+<main id="stage" class="stage">
+    <div id="pane" class="pane">
+        <div id="flow" class="flow"></div>
+    </div>
+</main>
+
+<div id="fetchChip" class="fetch-chip" aria-hidden="true" hidden>
+    <span class="fetch-spin" aria-hidden="true"></span>
+    <span id="fetchChipText">Checking for new chapters&hellip;</span>
+</div>
+
+<header id="topbar" class="chrome top">
+    <button id="menuBtn" class="icon-btn" aria-label="Contents">
+        <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+    <div class="crumb">
+        <button id="bookBtn" class="crumb-book" aria-label="Switch novel">ECHOES</button>
+        <span class="crumb-dot" aria-hidden="true"></span>
+        <button id="chapterLabel" class="crumb-chapter" aria-label="Choose chapter">FRAME 01</button>
+    </div>
+    <button id="displayBtn" class="icon-btn aa" aria-label="Display settings">Aa</button>
+</header>
+
+<footer id="bottombar" class="chrome bottom">
+    <div class="pager">
+        <button id="prevBtn" class="page-btn" aria-label="Previous page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" /></svg>
+        </button>
+        <span id="pageInfo" class="page-info">1 / 1</span>
+        <button id="nextBtn" class="page-btn" aria-label="Next page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L16 12 L9 19" /></svg>
+        </button>
+    </div>
+    <div class="rail"><div id="railFill" class="rail-fill"></div></div>
+</footer>
+
+<div id="backdrop" class="backdrop" hidden></div>
+
+<section id="contentsSheet" class="sheet" aria-label="Contents" aria-hidden="true">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+        <h2>CONTENTS</h2>
+        <button class="sheet-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="sheet-body">
+        <div id="chapterList" class="chapter-list"></div>
+    </div>
+    <div class="sheet-foot">
+        <button id="syncBtn" class="wide-btn">CHECK FOR NEW CHAPTERS</button>
+        <p id="syncNote" class="sync-note">Chapters are stored on this device.</p>
+        <button id="switchBookBtn" class="ghost-btn">SWITCH NOVEL</button>
+    </div>
+</section>
+
+<section id="booksSheet" class="sheet" aria-label="Novels" aria-hidden="true">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+        <h2>NOVELS</h2>
+        <button class="sheet-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="sheet-body">
+        <div id="bookList" class="book-list"></div>
+    </div>
+</section>
+
+<section id="displaySheet" class="sheet" aria-label="Display" aria-hidden="true">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+        <h2>DISPLAY</h2>
+        <button class="sheet-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="sheet-body">
+        <div class="field">
+            <span class="field-label">PAGE LAYOUT</span>
+            <div class="seg" id="pagesSeg">
+                <button data-value="auto">AUTO</button>
+                <button data-value="one">ONE</button>
+                <button data-value="two">TWO</button>
+            </div>
+            <p class="field-hint" id="pagesHint">Auto: two pages on tablets, one on phones.</p>
+        </div>
+        <div class="field">
+            <span class="field-label">PAGE TURN</span>
+            <div class="seg" id="turnSeg">
+                <button data-value="page">PAGE</button>
+                <button data-value="fade">FADE</button>
+                <button data-value="none">NONE</button>
+            </div>
+        </div>
+        <label class="field">
+            <span class="field-label">TEXT SIZE <b id="sizeValue">19</b></span>
+            <input id="sizeRange" type="range" min="15" max="30" step="1" value="19">
+        </label>
+        <label class="field">
+            <span class="field-label">LINE SPACING <b id="leadValue">1.62</b></span>
+            <input id="leadRange" type="range" min="135" max="200" step="5" value="162">
+        </label>
+        <div class="field">
+            <span class="field-label">MARGINS</span>
+            <div class="seg" id="marginSeg">
+                <button data-value="narrow">NARROW</button>
+                <button data-value="regular">REGULAR</button>
+                <button data-value="wide">WIDE</button>
+            </div>
+        </div>
+        <div class="field">
+            <span class="field-label">THEME</span>
+            <div class="swatches" id="themeRow">
+                <button data-theme="night" aria-label="Night"><i style="background:#0b0d10"></i></button>
+                <button data-theme="oled" aria-label="Black"><i style="background:#000"></i></button>
+                <button data-theme="sepia" aria-label="Sepia"><i style="background:#f0e4cf"></i></button>
+                <button data-theme="paper" aria-label="Paper"><i style="background:#faf8f4"></i></button>
+            </div>
+        </div>
+        <button id="tourBtn" class="ghost-btn">SHOW THE TOUR AGAIN</button>
+    </div>
+</section>
+
+<section id="library" class="library" aria-live="polite" hidden>
+    <p id="libraryKicker" class="library-kicker">LATTICEVEIL READER</p>
+    <h1 id="libraryTitle" class="library-title">Fetching the library</h1>
+    <p id="libraryBody" class="library-body">One moment.</p>
+    <div id="libraryTrack" class="library-bar"><i id="libraryBar"></i></div>
+    <button id="libraryRetry" class="wide-btn" hidden>TRY AGAIN</button>
+</section>
+
+<section id="onboard" class="onboard" aria-label="Welcome to LatticeVeil Reader" hidden>
+    <div class="onboard-inner">
+        <div id="onboardArt" class="onboard-art art-book" aria-hidden="true">
+            <span></span><span></span><span></span>
+        </div>
+        <p id="onboardKicker" class="onboard-kicker">LATTICEVEIL READER</p>
+        <h1 id="onboardTitle" class="onboard-title">Two novels, one quiet place.</h1>
+        <p id="onboardBody" class="onboard-body"></p>
+        <div class="onboard-actions">
+            <div id="onboardDots" class="onboard-dots"></div>
+            <button id="onboardNext" class="onboard-next">NEXT</button>
+        </div>
+        <button id="onboardSkip" class="onboard-skip">SKIP THE TOUR</button>
+    </div>
+</section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="book.js"></script>
+</body>
+</html>

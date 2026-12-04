@@ -17,6 +17,7 @@ plugins:
 
 # Exclude from processing
 exclude:
+  - android
   - Gemfile
   - Gemfile.lock
   - node_modules

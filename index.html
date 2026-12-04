@@ -18,11 +18,11 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
-    <link rel="stylesheet" href="assets/site.css?v=20260825x">
+    <link rel="stylesheet" href="assets/site.css?v=20261204-app2">
     <link rel="stylesheet" href="assets/tos-modal.css">
-    <link rel="stylesheet" href="assets/pwa.css?v=20261205-soon">
+    <link rel="stylesheet" href="assets/pwa.css?v=20261204-app2">
     <script src="assets/reader-position.js?v=20261204-app"></script>
-    <!-- Site install prompt is on hold; the Android app is announced in assets/pwa-install.js -->
+    <!-- Android readers get the app download banner from assets/pwa-install.js -->
     <link rel="apple-touch-icon" href="assets/app/icon-180.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="LatticeVeil">
@@ -1503,22 +1503,31 @@
                 </button>
             </div>
             <div class="book-modal-content">
-                <div class="chapters-title">Windows First</div>
+                <div class="chapters-title" id="mobileDownloadNoticeKicker">ANDROID READER</div>
                 <p class="mobile-download-notice-message">
-                    <span id="mobileDownloadNoticeMessage">LatticeVeil is not out for Android yet. A mobile version will be developed once the Windows version reaches a stable condition.</span>
+                    <span id="mobileDownloadNoticeMessage">The LatticeVeil Reader is available for Android.</span>
+                </p>
+                <ol id="mobileDownloadNoticeSteps" class="mobile-download-notice-steps" hidden>
+                    <li>Open LatticeVeil in Safari (on iPhone or iPad).</li>
+                    <li>Tap the Share button &mdash; the square with an arrow.</li>
+                    <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+                    <li>Tap <strong>Add</strong>, then open LatticeVeil from your Home Screen.</li>
+                </ol>
+                <p id="mobileDownloadNoticeNote" class="mobile-download-notice-note" hidden>
+                    Apple does not let a website create a Shortcut for you, so the Home Screen app is the one-tap equivalent.
                 </p>
                 <div class="modal-actions">
+                    <button id="mobileDownloadPrimaryBtn" onclick="runMobileDownloadPrimary()" class="modal-action-btn">
+                        <i class="fas fa-download"></i>
+                        <span id="mobileDownloadPrimaryLabel">DOWNLOAD ANDROID APP</span>
+                    </button>
                     <button id="mobileDownloadDonateBtn" onclick="hideMobileDownloadNotice(); showDonateModal();" class="modal-action-btn" style="display: none;">
                         <i class="fas fa-heart"></i>
                         <span>DONATE TO SUPPORT</span>
                     </button>
-                    <button id="mobileDownloadAnywayBtn" onclick="hideMobileDownloadNotice(); proceedWithInstallerDownload();" class="modal-action-btn notice-secondary-btn">
-                        <i class="fas fa-download"></i>
-                        <span>DOWNLOAD ANYWAYS</span>
-                    </button>
                     <button onclick="hideMobileDownloadNotice()" class="book-resume-btn mobile-download-notice-confirm">
                         <i class="fas fa-check"></i>
-                        <span>UNDERSTOOD</span>
+                        <span>CLOSE</span>
                     </button>
                 </div>
             </div>
@@ -4492,10 +4501,18 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
         function updateDownloadButton(releaseData) {
             const downloadBtn = document.getElementById('main-download-btn');
             const downloadText = document.getElementById('download-text');
-            
-            // Installer delivery is always routed through handleDownload()
+            if (!downloadBtn || !downloadText) return;
+
+            // Installer delivery is always routed through handleDownload(),
+            // which picks the right package per platform.
             downloadBtn.href = '#';
-            downloadText.textContent = 'DOWNLOAD INSTALLER';
+            if (isAndroidClient()) {
+                downloadText.textContent = 'DOWNLOAD ANDROID APP';
+            } else if (isIOSClient()) {
+                downloadText.textContent = 'ADD TO HOME SCREEN';
+            } else {
+                downloadText.textContent = 'DOWNLOAD INSTALLER';
+            }
         }
 
         function updateReleaseInfo(releaseData, error = null) {
@@ -4540,23 +4557,72 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
             }
         }
 
+        const ANDROID_APK_URL = 'downloads/LatticeVeilReader.apk';
+        let mobileDownloadAction = 'none';
+
+        function isAndroidClient() {
+            const ua = navigator.userAgent;
+            return /android/i.test(ua) && !/android\s*tv|googletv|smart-tv/i.test(ua);
+        }
+
+        function isIOSClient() {
+            const ua = navigator.userAgent;
+            const ipadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+            return /iphone|ipad|ipod/i.test(ua) || ipadOs;
+        }
+
+        function proceedWithAndroidAppDownload() {
+            const url = new URL(ANDROID_APK_URL, window.location.href).href;
+            if (window.tosAcceptance) {
+                window.tosAcceptance.downloadAccepted = false;
+                localStorage.removeItem('latticeveil_download_tos_accepted');
+                window.tosAcceptance.pendingDownload = {
+                    url: url,
+                    filename: 'LatticeVeilReader.apk'
+                };
+                window.tosAcceptance.showDownloadTOS();
+            } else {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'LatticeVeilReader.apk';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+
+        function runMobileDownloadPrimary() {
+            if (mobileDownloadAction === 'android') {
+                hideMobileDownloadNotice();
+                proceedWithAndroidAppDownload();
+            } else if (mobileDownloadAction === 'ios') {
+                // Safari-only instructions; do not navigate away (the user may
+                // be in a browser that has no Add to Home Screen).
+                hideMobileDownloadNotice();
+            } else {
+                hideMobileDownloadNotice();
+            }
+        }
+
         function handleDownload(event) {
             if (event) {
                 event.preventDefault();
                 event.stopPropagation();
             }
 
-            const operatingSystem = getOperatingSystem();
-            const isMobileDevice = isMobileLikeClient();
-            const effectiveMobileOperatingSystem =
-                isMobileDevice && operatingSystem === 'MAC' ? 'IOS' : operatingSystem;
-            const isUnsupportedMobilePlatform =
-                effectiveMobileOperatingSystem === 'ANDROID' ||
-                effectiveMobileOperatingSystem === 'IOS' ||
-                (isMobileDevice && !['WINDOWS', 'MAC', 'LINUX'].includes(effectiveMobileOperatingSystem));
-
-            if (isUnsupportedMobilePlatform) {
-                showMobileDownloadNotice(effectiveMobileOperatingSystem);
+            // Android gets the reader APK; iOS is never offered an APK and is
+            // sent to the Home Screen instructions instead; anything else that
+            // is mobile gets the neutral notice. Desktop gets the installer.
+            if (isAndroidClient()) {
+                showMobileDownloadNotice('ANDROID');
+                return false;
+            }
+            if (isIOSClient()) {
+                showMobileDownloadNotice('IOS');
+                return false;
+            }
+            if (isMobileLikeClient()) {
+                showMobileDownloadNotice('OTHER');
                 return false;
             }
 
@@ -4568,23 +4634,45 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
             const modal = document.getElementById('mobileDownloadNoticeModal');
             const title = document.getElementById('mobileDownloadNoticeTitle');
             const message = document.getElementById('mobileDownloadNoticeMessage');
+            const kicker = document.getElementById('mobileDownloadNoticeKicker');
+            const steps = document.getElementById('mobileDownloadNoticeSteps');
+            const note = document.getElementById('mobileDownloadNoticeNote');
+            const primary = document.getElementById('mobileDownloadPrimaryBtn');
+            const primaryLabel = document.getElementById('mobileDownloadPrimaryLabel');
             const donateBtn = document.getElementById('mobileDownloadDonateBtn');
-            if (!modal || !message || !title || !donateBtn) {
+            if (!modal || !message || !title || !primary || !primaryLabel) {
                 return;
             }
 
+            mobileDownloadAction = 'none';
             if (operatingSystem === 'ANDROID') {
-                title.textContent = 'Android Download Notice';
-                message.textContent = 'LatticeVeil is not out for Android yet. An Android version will be developed once the Windows version reaches a stable condition. A Mac version may also be possible in the future if development conditions allow it.';
-                donateBtn.style.display = 'none';
+                mobileDownloadAction = 'android';
+                if (kicker) kicker.textContent = 'ANDROID READER';
+                title.textContent = 'LatticeVeil Reader for Android';
+                message.textContent = 'The reader is a small Android app. Download the APK, open it, and allow this browser to install it. The full library downloads on first open, and new chapters arrive on their own \u2014 even while the app is in the background.';
+                if (steps) steps.hidden = true;
+                if (note) note.hidden = true;
+                primaryLabel.textContent = 'DOWNLOAD ANDROID APP';
+                primary.style.display = '';
+                if (donateBtn) donateBtn.style.display = 'none';
             } else if (operatingSystem === 'IOS') {
-                title.textContent = 'iOS Download Notice';
-                message.textContent = 'LatticeVeil will likely not receive an official iOS port for now because of the developer\'s finances and the added cost of supporting Apple\'s platform. If that changes later, iOS work would happen only after the Windows version reaches a stable condition. A Mac version may still be possible in the future if development conditions allow it.';
-                donateBtn.style.display = 'inline-flex';
+                mobileDownloadAction = 'ios';
+                if (kicker) kicker.textContent = 'IPHONE & IPAD';
+                title.textContent = 'Add LatticeVeil to the Home Screen';
+                message.textContent = 'There is no iOS app \u2014 Apple does not allow installing Android APKs. Keep LatticeVeil one tap away as a Home Screen app instead:';
+                if (steps) steps.hidden = false;
+                if (note) note.hidden = false;
+                primaryLabel.textContent = 'GOT IT';
+                primary.style.display = '';
+                if (donateBtn) donateBtn.style.display = 'none';
             } else {
+                if (kicker) kicker.textContent = 'MOBILE';
                 title.textContent = 'Mobile Download Notice';
-                message.textContent = 'LatticeVeil is not available on mobile yet. A mobile version will be developed once the Windows version reaches a stable condition. A Mac version may also be possible in the future if development conditions allow it.';
-                donateBtn.style.display = 'none';
+                message.textContent = 'The LatticeVeil Reader is available for Android. On iPhone or iPad, open the site in Safari and use Add to Home Screen.';
+                if (steps) steps.hidden = true;
+                if (note) note.hidden = true;
+                primary.style.display = 'none';
+                if (donateBtn) donateBtn.style.display = 'none';
             }
 
             modal.classList.add('active');
@@ -4601,11 +4689,14 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
             document.body.style.overflow = '';
         }
 
-        // Fetch latest release when page loads
-        document.addEventListener('DOMContentLoaded', fetchLatestRelease);
+        // Fetch latest release when page loads, and label the download button
+        // for the platform before the GitHub request finishes.
+        document.addEventListener('DOMContentLoaded', function () {
+            updateDownloadButton(null);
+            fetchLatestRelease();
+        });
     </script>
-    <script src="assets/tos-acceptance.js?v=2"></script>
-    <script src="assets/pwa-install.js?v=20261205-soon"></script>
+    <script src="assets/pwa-install.js?v=20261204-app2"></script>
 
 </body>
 

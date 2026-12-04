@@ -10,3 +10,12 @@ downloads/*.exe
 
 # Supabase / database files
 *.sql
+
+# Python
+__pycache__/
+*.pyc
+
+# Android reader app
+android/build/
+android/debug.keystore
+android/app/assets/www/chapters/

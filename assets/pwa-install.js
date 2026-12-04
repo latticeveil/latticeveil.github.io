@@ -1,15 +1,25 @@
-/* LatticeVeil - app availability notice.
+/* LatticeVeil reader app banner.
  *
- * The installable-web-app route is on hold: installing from Chrome did not
- * leave a working app on the phone, so the reader now says what is coming
- * instead of offering a prompt that goes nowhere. The Android app is being
- * built separately; this notice is the only install UI on the site.
+ * Android is the only platform that can install the reader APK, so the banner
+ * is shown only there and opens the site's normal download flow (terms gate
+ * included); on reader pages it links back to the home page. iOS is never
+ * offered an APK: tapping any download button there opens the site's notice
+ * with Add to Home Screen instructions instead. Desktop sees the Windows
+ * installer flow and no banner.
  */
 (function () {
     'use strict';
 
     var DISMISS_KEY = 'lv_app_notice_dismissed';
+    // Send the banner through the site's normal download flow (which includes
+    // the terms gate), rather than linking the APK directly.
+    var DOWNLOAD_PAGE = 'index.html';
     var notice = null;
+
+    function isAndroid() {
+        var ua = navigator.userAgent || '';
+        return /android/i.test(ua) && !/android\s*tv|googletv|smart-tv/i.test(ua);
+    }
 
     function dismissed() {
         try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch (_) { return false; }
@@ -19,17 +29,26 @@
         if (notice) return notice;
 
         notice = document.createElement('div');
-        notice.className = 'lv-install lv-install-soon';
+        notice.className = 'lv-install lv-install-app';
         notice.id = 'lvAppNotice';
         notice.setAttribute('role', 'status');
         notice.innerHTML =
-            '<span class="lv-install-main lv-install-soon-main">' +
+            '<a class="lv-install-main" href="' + DOWNLOAD_PAGE + '">' +
                 '<span class="lv-install-mark" aria-hidden="true"></span>' +
-                '<span class="lv-install-text">ANDROID APP &mdash; COMING SOON</span>' +
-            '</span>' +
+                '<span class="lv-install-text">ANDROID APP &mdash; DOWNLOAD</span>' +
+            '</a>' +
             '<button type="button" class="lv-install-dismiss" aria-label="Hide app notice">&times;</button>';
 
         document.body.appendChild(notice);
+
+        notice.querySelector('.lv-install-main').addEventListener('click', function (event) {
+            // On the home page this opens the platform-aware download dialog;
+            // on the reader pages the link simply goes to that page.
+            if (typeof window.handleDownload === 'function') {
+                event.preventDefault();
+                window.handleDownload(event);
+            }
+        });
 
         notice.querySelector('.lv-install-dismiss').addEventListener('click', function () {
             try { localStorage.setItem(DISMISS_KEY, '1'); } catch (_) {}
@@ -40,7 +59,7 @@
     }
 
     function show() {
-        if (dismissed()) return;
+        if (!isAndroid() || dismissed()) return;
         build().classList.add('is-visible');
     }
 
