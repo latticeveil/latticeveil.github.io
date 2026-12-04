@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "novels": [
+    {
+      "id": "echoes",
+      "title": "Echoes of the Continuist",
+      "short": "ECHOES",
+      "unit": "FRAME",
+      "prefix": "frame-",
+      "kind": "MAIN STORY",
+      "order": 1
+    },
+    {
+      "id": "odyssey",
+      "title": "Orin Odyssey",
+      "short": "ODYSSEY",
+      "unit": "KNOT",
+      "prefix": "knot-",
+      "kind": "PREQUEL",
+      "order": 2
+    },
+    {
+      "id": "sequel",
+      "title": "Route Home",
+      "short": "ROUTE HOME",
+      "unit": "CHAPTER",
+      "prefix": "chapter-",
+      "kind": "SEQUEL",
+      "order": 3
+    },
+    {
+      "id": "meridian",
+      "title": "Meridian Falls",
+      "short": "MERIDIAN",
+      "unit": "CHAPTER",
+      "prefix": "chapter-",
+      "kind": "SPIN-OFF",
+      "order": 4
+    }
+  ]
+}

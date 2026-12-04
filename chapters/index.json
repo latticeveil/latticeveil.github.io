@@ -1,0 +1,275 @@
+{
+  "version": 2,
+  "novels": [
+    {
+      "id": "echoes",
+      "title": "Echoes of the Continuist",
+      "short": "ECHOES",
+      "unit": "FRAME",
+      "prefix": "frame-",
+      "kind": "MAIN STORY",
+      "order": 1,
+      "count": 25,
+      "newest": 25
+    },
+    {
+      "id": "odyssey",
+      "title": "Orin Odyssey",
+      "short": "ODYSSEY",
+      "unit": "KNOT",
+      "prefix": "knot-",
+      "kind": "PREQUEL",
+      "order": 2,
+      "count": 6,
+      "newest": 6
+    },
+    {
+      "id": "sequel",
+      "title": "Route Home",
+      "short": "ROUTE HOME",
+      "unit": "CHAPTER",
+      "prefix": "chapter-",
+      "kind": "SEQUEL",
+      "order": 3,
+      "count": 0,
+      "newest": 0
+    },
+    {
+      "id": "meridian",
+      "title": "Meridian Falls",
+      "short": "MERIDIAN",
+      "unit": "CHAPTER",
+      "prefix": "chapter-",
+      "kind": "SPIN-OFF",
+      "order": 4,
+      "count": 0,
+      "newest": 0
+    }
+  ],
+  "chapters": {
+    "echoes": [
+      {
+        "n": 1,
+        "file": "frame-01.md",
+        "title": "THE FIRST FRAME",
+        "bytes": 17443,
+        "sha1": "299c3be972c386cd"
+      },
+      {
+        "n": 2,
+        "file": "frame-02.md",
+        "title": "SURVEY POST: UNLATCHED",
+        "bytes": 11552,
+        "sha1": "f8e624ab5c286c0c"
+      },
+      {
+        "n": 3,
+        "file": "frame-03.md",
+        "title": "LOCKED DESIGN",
+        "bytes": 10471,
+        "sha1": "42ee9c2fb2d07836"
+      },
+      {
+        "n": 4,
+        "file": "frame-04.md",
+        "title": "PROJECT CHIMERA: INBOUND",
+        "bytes": 19825,
+        "sha1": "30fc8bbed1fcc205"
+      },
+      {
+        "n": 5,
+        "file": "frame-05.md",
+        "title": "STABILIZATION & POSITIONING",
+        "bytes": 7156,
+        "sha1": "4b93cbd851483956"
+      },
+      {
+        "n": 6,
+        "file": "frame-06.md",
+        "title": "CONVERGENCE",
+        "bytes": 30127,
+        "sha1": "79b5015ef3604d51"
+      },
+      {
+        "n": 7,
+        "file": "frame-07.md",
+        "title": "AFTERIMAGE",
+        "bytes": 23756,
+        "sha1": "6b8e8e4462c0ef8c"
+      },
+      {
+        "n": 8,
+        "file": "frame-08.md",
+        "title": "BURST LOCK",
+        "bytes": 36690,
+        "sha1": "51999a42e9375b4c"
+      },
+      {
+        "n": 9,
+        "file": "frame-09.md",
+        "title": "COST OF RETURN",
+        "bytes": 36844,
+        "sha1": "41c3ce35853f81cd"
+      },
+      {
+        "n": 10,
+        "file": "frame-10.md",
+        "title": "OPEN DEBTS",
+        "bytes": 35960,
+        "sha1": "eb4458b2272d0b9b"
+      },
+      {
+        "n": 11,
+        "file": "frame-11.md",
+        "title": "ANCHORFALL",
+        "bytes": 29720,
+        "sha1": "96af6fd1d1c12d10"
+      },
+      {
+        "n": 12,
+        "file": "frame-12.md",
+        "title": "SOUTH CROP WALL",
+        "bytes": 22551,
+        "sha1": "da6fc0c81c5b96b6"
+      },
+      {
+        "n": 13,
+        "file": "frame-13.md",
+        "title": "WHAT THE ROAD OWES",
+        "bytes": 30103,
+        "sha1": "c2c89a96c998b750"
+      },
+      {
+        "n": 14,
+        "file": "frame-14.md",
+        "title": "THE MAW'S ANCHOR",
+        "bytes": 32814,
+        "sha1": "39039312bd859510"
+      },
+      {
+        "n": 15,
+        "file": "frame-15.md",
+        "title": "THE UNFINISHED DOOR",
+        "bytes": 35070,
+        "sha1": "4051ec78673ebd01"
+      },
+      {
+        "n": 16,
+        "file": "frame-16.md",
+        "title": "THE FRAME LOOKS BACK",
+        "bytes": 26782,
+        "sha1": "2c8c67256ef079c6"
+      },
+      {
+        "n": 17,
+        "file": "frame-17.md",
+        "title": "THE REPLACEMENT",
+        "bytes": 16482,
+        "sha1": "1ea4a253a3593a2c"
+      },
+      {
+        "n": 18,
+        "file": "frame-18.md",
+        "title": "AFTERIMAGE",
+        "bytes": 42984,
+        "sha1": "5a8ededa5baf53eb"
+      },
+      {
+        "n": 19,
+        "file": "frame-19.md",
+        "title": "COST OF RETURN",
+        "bytes": 50390,
+        "sha1": "538acf3c59b5bf63"
+      },
+      {
+        "n": 20,
+        "file": "frame-20.md",
+        "title": "THE FIRST MERIDIAN",
+        "bytes": 29729,
+        "sha1": "4ac4312578c3638b"
+      },
+      {
+        "n": 21,
+        "file": "frame-21.md",
+        "title": "THE WORK THAT STAYS",
+        "bytes": 24477,
+        "sha1": "a9f664265382c964"
+      },
+      {
+        "n": 22,
+        "file": "frame-22.md",
+        "title": "THE FIRST RETURN",
+        "bytes": 23197,
+        "sha1": "741ae003a02d39e1"
+      },
+      {
+        "n": 23,
+        "file": "frame-23.md",
+        "title": "THE ONES STILL INSIDE",
+        "bytes": 27881,
+        "sha1": "41d49f831d6d2d5f"
+      },
+      {
+        "n": 24,
+        "file": "frame-24.md",
+        "title": "THE FIRST TIME AGAIN",
+        "bytes": 22971,
+        "sha1": "8d08b2be2806e9d8"
+      },
+      {
+        "n": 25,
+        "file": "frame-25.md",
+        "title": "THE FIRST BLANK PAGE",
+        "bytes": 3179,
+        "sha1": "f799081a2c248cf0"
+      }
+    ],
+    "odyssey": [
+      {
+        "n": 1,
+        "file": "knot-01.md",
+        "title": "BEFORE THE CORD WENT TIGHT",
+        "bytes": 12158,
+        "sha1": "25de5dfcaa920954"
+      },
+      {
+        "n": 2,
+        "file": "knot-02.md",
+        "title": "THE LAST DEPARTURE",
+        "bytes": 8373,
+        "sha1": "20c6507f780504f9"
+      },
+      {
+        "n": 3,
+        "file": "knot-03.md",
+        "title": "THE SLOW HARDENING",
+        "bytes": 12513,
+        "sha1": "1e099050af469461"
+      },
+      {
+        "n": 4,
+        "file": "knot-04.md",
+        "title": "THE UNAPPROVED MARK",
+        "bytes": 9771,
+        "sha1": "604b935689be8157"
+      },
+      {
+        "n": 5,
+        "file": "knot-05.md",
+        "title": "THE SURVEYOR'S NAME",
+        "bytes": 16769,
+        "sha1": "07fa50b3089c7b76"
+      },
+      {
+        "n": 6,
+        "file": "knot-06.md",
+        "title": "THE UNFINISHED FRAME",
+        "bytes": 17312,
+        "sha1": "61b15cc79f620968"
+      }
+    ],
+    "sequel": [],
+    "meridian": []
+  },
+  "generated": "2026-12-04T20:43:37Z"
+}
