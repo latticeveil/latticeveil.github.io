@@ -36,6 +36,7 @@ SECTION = re.compile(r'<section data-chapter="(\d+)"[^>]*>(.*?)</section>', re.S
 HEADING = re.compile(r'<h2 class="chapter-title">(.*?)</h2>', re.S)
 CHAPTER_FILE = re.compile(r"^(.*?)(\d+)\.md$", re.IGNORECASE)
 FOLDER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+UNFETCHABLE = re.compile(r"[#?%]")
 SMALL_WORDS = {
     "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into",
     "nor", "of", "on", "or", "the", "to", "via", "vs", "with",
@@ -122,8 +123,26 @@ def md_files(folder):
         and name.lower() not in SKIP_FILES
         and not name.startswith((".", "_"))
         and CHAPTER_FILE.match(name)
+        and not UNFETCHABLE.search(name)
         and os.path.isfile(os.path.join(folder, name))
     )
+
+
+def report_strays(folder, novel_id):
+    """Warn about .md files in a novel folder that cannot become chapters."""
+    usable = set(md_files(folder))
+    for name in loose_markdown(folder):
+        if name in usable:
+            continue
+        where = f"chapters/{novel_id}/{name}"
+        if UNFETCHABLE.search(name):
+            warn(f"{where} has #, ? or % in its name; a web address cannot fetch "
+                 "it. Rename it (frame-01.md) and push again")
+        elif "(" in name:
+            warn(f"{where} looks like a copy (the ' (1)' a drag-copy adds); give it "
+                 "the next chapter number or delete it; ignored")
+        else:
+            warn(f"{where} has no chapter number (like frame-01.md); ignored")
 
 
 def file_prefix(names):
@@ -156,9 +175,7 @@ def discover(registered):
             continue
         files = md_files(folder)
         if not files:
-            if loose_markdown(folder):
-                warn(f"chapters/{name}/ has .md files but none ends in a number "
-                     "(like frame-01.md); skipped")
+            report_strays(folder, name)
             continue
         if not FOLDER.fullmatch(name):
             warn(f"chapters/{name}/ has chapter files but cannot be a novel id; "
@@ -234,10 +251,8 @@ def read_chapters(novel):
     if not os.path.isdir(folder):
         return []
     names = md_files(folder)
+    report_strays(folder, novel["id"])
     if not names:
-        if loose_markdown(folder):
-            warn(f"chapters/{novel['id']}/ has .md files but none ends in a number "
-                 "(like frame-01.md); nothing to publish")
         return []
     published = published_titles(novel["id"])
     entries = []
