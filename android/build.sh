@@ -25,11 +25,9 @@ if [ ! -x "$BUILD_TOOLS/aapt2.exe" ] && [ ! -x "$BUILD_TOOLS/aapt2" ]; then
 fi
 
 JAVAC="$JDK/bin/javac"
-KEYTOOL="$JDK/bin/keytool"
 JAVA_BIN="$JDK/bin/java"
 ZIP_TOOL="$JDK/bin/jar"
 [ -x "$JAVAC" ] || JAVAC="javac"
-[ -x "$KEYTOOL" ] || KEYTOOL="keytool"
 [ -x "$JAVA_BIN" ] || JAVA_BIN="java"
 [ -x "$ZIP_TOOL" ] || ZIP_TOOL="jar"
 D8_JAR="$BUILD_TOOLS/lib/d8.jar"
