@@ -43,6 +43,10 @@ SMALL_WORDS = {
 SKIP_FILES = {"readme.md", "index.md", "license.md"}
 
 
+def warn(message):
+    print(f"  warning: {message}")
+
+
 def prettify(folder):
     """Echoes_of_the_continuist -> Echoes of the Continuist."""
     words = [word for word in re.split(r"[-_\s]+", folder.strip()) if word]
@@ -92,6 +96,21 @@ def load_registry():
     return novels
 
 
+def loose_markdown(folder):
+    """Markdown in a chapter folder that cannot become chapters on its own."""
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    return sorted(
+        name for name in names
+        if name.lower().endswith(".md")
+        and name.lower() not in SKIP_FILES
+        and not name.startswith((".", "_"))
+        and os.path.isfile(os.path.join(folder, name))
+    )
+
+
 def md_files(folder):
     try:
         names = os.listdir(folder)
@@ -137,10 +156,13 @@ def discover(registered):
             continue
         files = md_files(folder)
         if not files:
+            if loose_markdown(folder):
+                warn(f"chapters/{name}/ has .md files but none ends in a number "
+                     "(like frame-01.md); skipped")
             continue
         if not FOLDER.fullmatch(name):
-            print(f"  warning: chapters/{name}/ has chapter files but cannot be a novel id; "
-                  "use letters, digits, - _ or . with no spaces — folder skipped")
+            warn(f"chapters/{name}/ has chapter files but cannot be a novel id; "
+                 "use letters, digits, - _ or . with no spaces; folder skipped")
             continue
         if name.lower() in known:
             continue
@@ -211,26 +233,32 @@ def read_chapters(novel):
     folder = os.path.join(CHAPTERS, novel["id"])
     if not os.path.isdir(folder):
         return []
+    names = md_files(folder)
+    if not names:
+        if loose_markdown(folder):
+            warn(f"chapters/{novel['id']}/ has .md files but none ends in a number "
+                 "(like frame-01.md); nothing to publish")
+        return []
     published = published_titles(novel["id"])
     entries = []
     seen = set()
-    for name in md_files(folder):
+    for name in names:
         number = int(CHAPTER_FILE.match(name).group(2))
         if number in seen:
-            print(f"  warning: chapters/{novel['id']}/{name} repeats number {number}; skipped")
+            warn(f"chapters/{novel['id']}/{name} repeats number {number}; skipped")
             continue
         seen.add(number)
         path = os.path.join(folder, name)
         with open(path, "rb") as handle:
             raw = handle.read()
         if not raw.strip():
-            print(f"  warning: chapters/{novel['id']}/{name} is empty; skipped")
+            warn(f"chapters/{novel['id']}/{name} is empty; skipped")
             continue
         try:
             raw.decode("utf-8")
         except UnicodeDecodeError:
-            print(f"  warning: chapters/{novel['id']}/{name} is not valid UTF-8; "
-                  "the app may show broken characters")
+            warn(f"chapters/{novel['id']}/{name} is not valid UTF-8; "
+                 "the app may show broken characters")
         entries.append({
             "n": number,
             "file": name,
@@ -247,8 +275,33 @@ def main():
     novels = registered + discover(registered)
     catalogue = {"version": 2, "novels": [], "chapters": {}}
 
+    on_disk = {}
+    loose = []
+    try:
+        for name in os.listdir(CHAPTERS):
+            if os.path.isdir(os.path.join(CHAPTERS, name)):
+                on_disk.setdefault(name.lower(), name)
+            elif (name.lower().endswith(".md")
+                  and name.lower() not in SKIP_FILES
+                  and not name.startswith((".", "_"))):
+                loose.append(name)
+    except OSError:
+        pass
+
+    if loose:
+        shown = ", ".join(sorted(loose)[:4]) + (", ..." if len(loose) > 4 else "")
+        warn(f"{len(loose)} .md file(s) sit directly in chapters/ outside any novel "
+             f"folder; ignored: {shown}")
+
     for novel in novels:
-        entries = read_chapters(novel)
+        actual = on_disk.get(novel["id"].lower())
+        if actual and actual != novel["id"]:
+            warn(f"the registry says {novel['id']!r} but the folder is {actual!r}; the "
+                 "live site is case-sensitive, so those chapters would 404. Rename "
+                 "the folder to match; hidden until then")
+            entries = []
+        else:
+            entries = read_chapters(novel)
         catalogue["chapters"][novel["id"]] = entries
         catalogue["novels"].append({
             "id": novel["id"],
@@ -276,7 +329,7 @@ def main():
     for novel in catalogue["novels"]:
         state = f'{novel["count"]} chapters' if novel["count"] else "no chapters yet (hidden in the app)"
         print(f'  {novel["id"]:<24} {novel["title"]:<30} {state}')
-    print("Add .md files to chapters/<novel>/, push, done — no other file needs editing.")
+    print("Add .md files to chapters/<novel>/, push, done - no other file needs editing.")
 
 
 if __name__ == "__main__":
