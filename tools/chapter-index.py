@@ -165,6 +165,7 @@ def markdown_title(path, unit, number):
     "# Knot 04: The Unapproved Mark". Both collapse to the words only, skipping
     a heading that is just the number.
     """
+    own_prefix = re.compile(rf"^{re.escape(unit)}\s*\d+\s*[:.\u2014-]?\s*", re.IGNORECASE)
     try:
         with open(path, "r", encoding="utf-8") as handle:
             for line in handle:
@@ -173,7 +174,11 @@ def markdown_title(path, unit, number):
                     continue
                 if not text.startswith("#"):
                     break
-                title = TITLE_PREFIX.sub("", text.lstrip("#").strip()).strip()
+                heading = text.lstrip("#").strip()
+                title = own_prefix.sub("", heading)
+                if title == heading:
+                    title = TITLE_PREFIX.sub("", heading)
+                title = title.strip()
                 if title:
                     return title.upper()
     except OSError:
