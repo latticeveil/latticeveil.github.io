@@ -105,18 +105,27 @@ python "$HERE/tools/pack_assets.py" "$OUT/unsigned.apk" "$APP/assets"
 
 KEYSTORE="$HERE/debug.keystore"
 if [ ! -f "$KEYSTORE" ]; then
-    echo
-    echo "=== creating local signing key ==="
-    "$KEYTOOL" -genkeypair -keystore "$KEYSTORE" \
-        -storepass latticeveil -keypass latticeveil -alias latticeveil \
-        -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=LatticeVeil Reader, OU=Reader, O=LatticeVeil, C=US"
+    echo "ERROR: signing key not found at $KEYSTORE" >&2
+    echo "Restore the backed-up key: a newly generated key cannot install over" >&2
+    echo "the published app, so every reader would have to uninstall once." >&2
+    exit 1
+fi
+
+# The key password is never committed. Set LV_KEYSTORE_PASS for one build or
+# keep it in android/keystore.pass (gitignored).
+KEYSTORE_PASS="${LV_KEYSTORE_PASS:-}"
+if [ -z "$KEYSTORE_PASS" ] && [ -f "$HERE/keystore.pass" ]; then
+    KEYSTORE_PASS="$(tr -d '\r\n' < "$HERE/keystore.pass")"
+fi
+if [ -z "$KEYSTORE_PASS" ]; then
+    echo "ERROR: set LV_KEYSTORE_PASS or put the password in android/keystore.pass" >&2
+    exit 1
 fi
 
 "$JAVA_BIN" -jar "$APKSIGNER_JAR" sign \
     --ks "$KEYSTORE" \
-    --ks-pass pass:latticeveil \
-    --key-pass pass:latticeveil \
+    --ks-pass "pass:$KEYSTORE_PASS" \
+    --key-pass "pass:$KEYSTORE_PASS" \
     --out "$WIN_OUT/LatticeVeilReader.apk" \
     "$WIN_OUT/aligned.apk"
 

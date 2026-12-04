@@ -18,4 +18,5 @@ __pycache__/
 # Android reader app
 android/build/
 android/debug.keystore
+android/keystore.pass
 android/app/assets/www/chapters/
