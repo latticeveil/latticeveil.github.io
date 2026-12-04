@@ -1,14 +1,18 @@
 """Write chapters/index.json — the catalogue the reader app syncs from.
 
-Run by PUSH.bat before staging, or by hand after adding, editing or removing
-chapters:
+Drop chapter files in a folder and run PUSH.bat. That is the whole workflow:
+PUSH.bat runs this script, which walks chapters/ and writes the list for you.
+chapters/index.json is generated — never edit it by hand.
 
-    python tools/chapter-index.py
+    chapters/<novel>/frame-01.md      one folder per novel
+    chapters/<novel>/frame-02.md      the number in the name is the order
 
-chapters/novels.json lists every novel, including the ones that have not been
-written yet. The app shows a novel only once it has a chapter, so a planned
-title stays in the catalogue (and comes alive the moment its first chapter is
-published) without ever showing up empty.
+A folder that was never registered still appears: the novel takes its title
+from the folder name (Echoes_of_the_continuist -> "Echoes of the Continuist")
+and its unit from the file prefix (frame-01.md -> FRAME). It only reaches the
+app once it holds at least one chapter, so a new novel can be published by
+creating its folder. Chapters/novels.json is optional; it exists only to give
+a novel a prettier label, a kind such as MAIN STORY, or a fixed order.
 
 Each chapter entry carries the file name, reading title, byte size and a
 content hash. The app uses them to mirror the site exactly: a chapter that is
@@ -30,14 +34,36 @@ NOVELS_FILE = os.path.join(CHAPTERS, "novels.json")
 TITLE_PREFIX = re.compile(r"^(FRAME|KNOT|CHAPTER)\s*\d+\s*[:.\u2014-]?\s*", re.IGNORECASE)
 SECTION = re.compile(r'<section data-chapter="(\d+)"[^>]*>(.*?)</section>', re.S)
 HEADING = re.compile(r'<h2 class="chapter-title">(.*?)</h2>', re.S)
+CHAPTER_FILE = re.compile(r"^(.*?)(\d+)\.md$", re.IGNORECASE)
+FOLDER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+SMALL_WORDS = {
+    "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into",
+    "nor", "of", "on", "or", "the", "to", "via", "vs", "with",
+}
+SKIP_FILES = {"readme.md", "index.md", "license.md"}
 
 
-def load_novels():
+def prettify(folder):
+    """Echoes_of_the_continuist -> Echoes of the Continuist."""
+    words = [word for word in re.split(r"[-_\s]+", folder.strip()) if word]
+    out = []
+    for position, word in enumerate(words):
+        if word.isupper() and len(word) > 1:
+            out.append(word)
+        elif position and word.lower() in SMALL_WORDS:
+            out.append(word.lower())
+        else:
+            out.append(word[:1].upper() + word[1:].lower())
+    return " ".join(out) or folder
+
+
+def load_registry():
+    """Optional: chapters/novels.json, a stable label list, not a chapter list."""
     try:
         with open(NOVELS_FILE, "r", encoding="utf-8") as handle:
             data = json.load(handle)
     except FileNotFoundError:
-        raise SystemExit(f"missing {NOVELS_FILE}")
+        return []
     except ValueError as error:
         raise SystemExit(f"{NOVELS_FILE} is not valid JSON: {error}")
 
@@ -46,24 +72,90 @@ def load_novels():
     for position, entry in enumerate(data.get("novels", [])):
         if not isinstance(entry, dict):
             raise SystemExit(f"novels.json entry {position} is not an object")
-        novel_id = str(entry.get("id") or "").strip().lower()
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", novel_id):
-            raise SystemExit(f"bad novel id in novels.json: {entry.get('id')!r}")
-        if novel_id in seen:
-            raise SystemExit(f"duplicate novel id in novels.json: {novel_id}")
-        seen.add(novel_id)
-        title = str(entry.get("title") or novel_id.replace("-", " ").title()).strip()
+        novel_id = str(entry.get("id") or "").strip()
+        if not FOLDER.fullmatch(novel_id):
+            raise SystemExit(f"bad novel folder in novels.json: {entry.get('id')!r}")
+        if novel_id.lower() in seen:
+            raise SystemExit(f"duplicate novel in novels.json: {novel_id}")
+        seen.add(novel_id.lower())
+        title = str(entry.get("title") or prettify(novel_id)).strip()
         novels.append({
             "id": novel_id,
             "title": title,
-            "short": str(entry.get("short") or title).strip().upper(),
+            "short": str(entry.get("short") or title.split(" ")[0]).strip().upper(),
             "unit": str(entry.get("unit") or "CHAPTER").strip().upper(),
-            "prefix": str(entry.get("prefix") or "chapter-"),
+            "prefix": str(entry.get("prefix") or ""),
             "kind": str(entry.get("kind") or "").strip().upper(),
             "order": int(entry.get("order", position + 1)),
+            "registered": True,
         })
     novels.sort(key=lambda item: (item["order"], item["id"]))
     return novels
+
+
+def md_files(folder):
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    return sorted(
+        name for name in names
+        if name.lower().endswith(".md")
+        and name.lower() not in SKIP_FILES
+        and not name.startswith((".", "_"))
+        and CHAPTER_FILE.match(name)
+        and os.path.isfile(os.path.join(folder, name))
+    )
+
+
+def file_prefix(names):
+    counts = {}
+    for name in names:
+        match = CHAPTER_FILE.match(name)
+        if match and match.group(1):
+            counts[match.group(1)] = counts.get(match.group(1), 0) + 1
+    if not counts:
+        return "chapter-"
+    return max(counts.items(), key=lambda item: (item[1], item[0]))[0]
+
+
+def unit_from(prefix):
+    unit = re.sub(r"[^A-Za-z0-9]+", " ", prefix).strip().upper()
+    return unit or "CHAPTER"
+
+
+def discover(registered):
+    """Folders with chapters that were never added to novels.json."""
+    known = {item["id"].lower() for item in registered}
+    found = []
+    try:
+        names = sorted(os.listdir(CHAPTERS))
+    except OSError:
+        return found
+    for name in names:
+        if not FOLDER.fullmatch(name) or name.lower() in known:
+            continue
+        folder = os.path.join(CHAPTERS, name)
+        if not os.path.isdir(folder):
+            continue
+        files = md_files(folder)
+        if not files:
+            print(f"  skipping chapters/{name}: no chapter files yet")
+            continue
+        prefix = file_prefix(files)
+        title = prettify(name)
+        found.append({
+            "id": name,
+            "title": title,
+            "short": title.split(" ")[0].upper(),
+            "unit": unit_from(prefix),
+            "prefix": prefix,
+            "kind": "",
+            "order": 1000 + len(found),
+            "registered": False,
+        })
+        print(f"  new folder {name!r} registered as {title!r}")
+    return found
 
 
 def markdown_title(path, unit, number):
@@ -113,13 +205,13 @@ def read_chapters(novel):
         return []
     published = published_titles(novel["id"])
     entries = []
-    for name in sorted(os.listdir(folder)):
-        if not (name.startswith(novel["prefix"]) and name.lower().endswith(".md")):
+    seen = set()
+    for name in md_files(folder):
+        number = int(CHAPTER_FILE.match(name).group(2))
+        if number in seen:
+            print(f"  warning: chapters/{novel['id']}/{name} repeats number {number}; skipped")
             continue
-        digits = re.sub(r"\D", "", name)
-        if not digits:
-            continue
-        number = int(digits)
+        seen.add(number)
         path = os.path.join(folder, name)
         with open(path, "rb") as handle:
             raw = handle.read()
@@ -135,7 +227,8 @@ def read_chapters(novel):
 
 
 def main():
-    novels = load_novels()
+    registered = load_registry()
+    novels = registered + discover(registered)
     catalogue = {"version": 2, "novels": [], "chapters": {}}
 
     for novel in novels:
@@ -146,7 +239,7 @@ def main():
             "title": novel["title"],
             "short": novel["short"],
             "unit": novel["unit"],
-            "prefix": novel["prefix"],
+            "prefix": novel["prefix"] or file_prefix([entry["file"] for entry in entries]),
             "kind": novel["kind"],
             "order": novel["order"],
             "count": len(entries),
@@ -166,7 +259,8 @@ def main():
     print(f"wrote {OUT}: {len(live)} live, {len(waiting)} waiting")
     for novel in catalogue["novels"]:
         state = f'{novel["count"]} chapters' if novel["count"] else "no chapters yet (hidden in the app)"
-        print(f'  {novel["id"]:<10} {novel["title"]:<28} {state}')
+        print(f'  {novel["id"]:<24} {novel["title"]:<30} {state}')
+    print("Add .md files to chapters/<novel>/, push, done — no other file needs editing.")
 
 
 if __name__ == "__main__":
