@@ -176,3 +176,43 @@ body.app-standalone .reader-container {
 html.lv-app-standalone body {
     overscroll-behavior-y: contain;
 }
+
+/* App status notice: the site install prompt is on hold while the Android app
+   is built, so this reads as information rather than a button. */
+.lv-install-soon {
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+}
+
+.lv-install-soon .lv-install-main {
+    color: #d7d7d7;
+    cursor: default;
+}
+
+.lv-install-soon .lv-install-main:hover,
+.lv-install-soon .lv-install-main:focus-visible {
+    background: transparent;
+}
+
+.lv-install-soon .lv-install-mark {
+    border-color: rgba(255, 255, 255, 0.38);
+}
+
+.lv-install-soon .lv-install-mark::after {
+    background: rgba(255, 255, 255, 0.38);
+    box-shadow: 6px 0 0 rgba(255, 255, 255, 0.38), -6px 0 0 rgba(255, 255, 255, 0.38);
+}
+
+/* The narrow-screen rule above hides the button label; this notice needs its
+   words visible on a phone. */
+@media (max-width: 480px) {
+    .lv-install-soon .lv-install-text {
+        display: inline;
+        font-size: 0.55rem;
+        letter-spacing: 0.04em;
+    }
+
+    .lv-install-soon .lv-install-main {
+        padding: 12px;
+    }
+}

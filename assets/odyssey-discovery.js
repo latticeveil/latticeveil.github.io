@@ -4,16 +4,26 @@
 class OdysseyDiscovery {
     constructor() {
         this.discoveredKnots = [];
+        this.stoppedOffline = false;
         this.baseUrl = 'chapters/odyssey/';
         this.isDiscovering = false;
+        this.contentCache = new Map();
     }
 
-    // Discover available knots by probing for knot-XX.md files
+    // Discover available knots by probing for knot-XX.md files.
+    // Concurrent callers share one run, so a chapter restore that asks before
+    // the first probe finishes waits for the real list instead of an empty one.
     async discoverKnots() {
-        if (this.isDiscovering) return this.discoveredKnots;
-        
+        if (!this.discoveryPromise) {
+            this.discoveryPromise = this.runDiscovery();
+        }
+        return this.discoveryPromise;
+    }
+
+    async runDiscovery() {
         this.isDiscovering = true;
         this.discoveredKnots = [];
+        this.stoppedOffline = false;
         
         let knotNumber = 1;
         while (true) {
@@ -35,7 +45,8 @@ class OdysseyDiscovery {
                     break;
                 }
             } catch (error) {
-                // Stop at first error (require contiguous numbering)
+                // A network failure means the list is incomplete, not empty.
+                this.stoppedOffline = true;
                 break;
             }
         }
@@ -65,6 +76,12 @@ class OdysseyDiscovery {
         const knot = this.discoveredKnots.find(k => k.number === knotNumber);
         if (!knot) return null;
 
+        // Switching between knots re-reads the same text, so keep it. This is
+        // also what lets a chapter switch happen without a blank flash offline.
+        if (this.contentCache.has(knotNumber)) {
+            return this.contentCache.get(knotNumber);
+        }
+
         try {
             const response = await fetch(knot.url);
             if (!response.ok) throw new Error(`Failed to load ${knot.filename}`);
@@ -77,10 +94,12 @@ class OdysseyDiscovery {
                 knot.title = title;
             }
             
-            return {
+            const content = {
                 markdown: markdown,
                 title: title
             };
+            this.contentCache.set(knotNumber, content);
+            return content;
         } catch (error) {
             console.error(`Error loading knot ${knotNumber}:`, error);
             return null;
