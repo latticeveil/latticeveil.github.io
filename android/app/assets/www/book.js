@@ -35,7 +35,9 @@
             turn: 'page'
         },
         seen: {},
-        onboarded: false
+        onboarded: false,
+        permissionSeen: false,
+        coachSeen: false
     };
 
     var novels = [];
@@ -69,6 +71,9 @@
     var sweep = null;
     var sheetBack = null;
     var sheetStatic = null;
+    var setupPoll = 0;
+    var coachVisible = false;
+    var coachPending = false;
 
     ['stage', 'pane', 'flow', 'chapterLabel', 'bookBtn',
         'pageInfo', 'railFill', 'prevBtn', 'nextBtn', 'menuBtn', 'displayBtn', 'backdrop',
@@ -78,7 +83,10 @@
         'toast', 'fetchChip', 'fetchChipText', 'pagesSeg', 'turnSeg', 'marginSeg',
         'sizeRange', 'leadRange', 'sizeValue', 'leadValue', 'themeRow', 'pagesHint',
         'onboard', 'onboardArt', 'onboardKicker', 'onboardTitle', 'onboardBody',
-        'onboardDots', 'onboardNext', 'onboardSkip'
+        'onboardDemo', 'onboardDots', 'onboardNext', 'onboardSkip',
+        'setup', 'setupInstallStatus', 'setupInstallBtn', 'setupNetworkStatus',
+        'setupNetworkBtn', 'setupContinue', 'setupSkip', 'permissionsBtn',
+        'coach', 'coachClose', 'coachDone', 'coachBookName', 'coachChapterName'
     ].forEach(function (id) {
         el[id] = document.getElementById(id);
     });
@@ -215,7 +223,9 @@
             places: state.places,
             settings: state.settings,
             seen: state.seen,
-            onboarded: state.onboarded
+            onboarded: state.onboarded,
+            permissionSeen: state.permissionSeen,
+            coachSeen: state.coachSeen
         });
     }
 
@@ -249,6 +259,8 @@
             }
             if (data.seen && typeof data.seen === 'object') state.seen = data.seen;
             if (data.onboarded) state.onboarded = true;
+            if (data.permissionSeen) state.permissionSeen = true;
+            if (data.coachSeen) state.coachSeen = true;
             // "slide" was the old name for the animated turn.
             if (state.settings.turn === 'slide') state.settings.turn = 'page';
         } catch (error) {
@@ -1058,6 +1070,7 @@
         }
         libraryHoldUntil = 0;
         el.library.hidden = true;
+        maybeShowCoach();
     }
 
     function cancelChapterSwitch() {
@@ -1116,6 +1129,7 @@
             el.chapterLabel.textContent = book().unit + ' ' + pad(target);
             el.prevBtn.setAttribute('aria-label', 'Previous page');
             hideLibrary();
+            maybeShowCoach();
             updateChrome();
             renderBookList();
             store();
@@ -1807,6 +1821,121 @@
         return openChapter(pick.id, place.chapter || 1, 'resume');
     }
 
+    /* --------------------------------------------------------- permissions */
+
+    function nativeChromeAvailable() {
+        return Boolean(window.LVChrome && typeof window.LVChrome.canInstallUpdates === 'function');
+    }
+
+    function nativeValue(name, fallback) {
+        try {
+            if (window.LVChrome && typeof window.LVChrome[name] === 'function') {
+                return window.LVChrome[name]();
+            }
+        } catch (error) { /* a browser preview has no Android bridge */ }
+        return fallback;
+    }
+
+    function installAllowed() {
+        if (!nativeChromeAvailable()) return true;
+        return Boolean(nativeValue('canInstallUpdates', true));
+    }
+
+    function networkOnline() {
+        if (!nativeChromeAvailable()) return navigator.onLine !== false;
+        return Boolean(nativeValue('isOnline', navigator.onLine !== false));
+    }
+
+    function refreshPermissionSetup() {
+        if (!el.setup || el.setup.hidden) return;
+        var allowed = installAllowed();
+        var online = networkOnline();
+        el.setupInstallStatus.textContent = allowed ? 'Allowed' : 'Not allowed yet';
+        el.setupInstallBtn.disabled = allowed;
+        el.setupInstallBtn.textContent = allowed ? 'ALLOWED' : 'ALLOW';
+        el.setupInstallBtn.classList.toggle('primary', !allowed);
+        el.setupNetworkStatus.textContent = online ? 'Connected' : 'Offline \u2014 open network settings';
+        el.setupNetworkBtn.hidden = online;
+        el.setupContinue.textContent = allowed ? 'CONTINUE' : 'CONTINUE WITHOUT AUTO-UPDATE';
+        el.setupContinue.classList.toggle('setup-continue-ghost', !allowed);
+        el.setupSkip.hidden = allowed;
+    }
+
+    function stopSetupPoll() {
+        if (setupPoll) {
+            window.clearInterval(setupPoll);
+            setupPoll = 0;
+        }
+    }
+
+    function startSetupPoll() {
+        stopSetupPoll();
+        setupPoll = window.setInterval(refreshPermissionSetup, 800);
+    }
+
+    function permissionSetupNeeded() {
+        return nativeChromeAvailable() && !state.permissionSeen && !installAllowed();
+    }
+
+    function showPermissionSetup() {
+        if (!nativeChromeAvailable()) {
+            toast('Permissions are managed by Android in the installed app.');
+            return;
+        }
+        hideCoach();
+        el.setup.hidden = false;
+        refreshPermissionSetup();
+        startSetupPoll();
+    }
+
+    function closePermissionSetup() {
+        el.setup.hidden = true;
+        stopSetupPoll();
+        if (!state.permissionSeen) {
+            state.permissionSeen = true;
+            store();
+        }
+        if (!state.onboarded && el.onboard.hidden) showOnboarding();
+        maybeShowCoach();
+    }
+
+    function showCoach() {
+        if (!el.coach) return;
+        if (el.coachBookName) {
+            el.coachBookName.textContent = state.book && book().short ? book().short : 'the novel name';
+        }
+        if (el.coachChapterName) {
+            el.coachChapterName.textContent = state.chapter
+                ? book().unit + ' ' + pad(state.chapter) : 'the chapter name';
+        }
+        coachVisible = true;
+        el.coach.hidden = false;
+        document.body.classList.add('coaching');
+        showChrome(true);
+        window.clearTimeout(chromeTimer);
+    }
+
+    function maybeShowCoach() {
+        if (!coachPending || !loaded || !el.library.hidden || !el.setup.hidden) return;
+        coachPending = false;
+        showCoach();
+    }
+
+    function hideCoach() {
+        if (!coachVisible) return;
+        coachVisible = false;
+        el.coach.hidden = true;
+        document.body.classList.remove('coaching');
+        if (!state.coachSeen) {
+            state.coachSeen = true;
+            store();
+        }
+        window.clearTimeout(chromeTimer);
+        chromeTimer = window.setTimeout(function () {
+            if (!openSheetId && !coachVisible) showChrome(false);
+        }, 2600);
+    }
+
     /* ------------------------------------------------------------ onboarding */
 
     var onboardStep = 0;
@@ -1816,6 +1945,22 @@
             art: 'book',
             title: 'The whole shelf,\none quiet place.',
             body: 'Every novel on the site is here \u2014 and the ones still being written arrive the day their first chapter does.'
+        },
+        {
+            kicker: 'FINDING YOUR PLACE',
+            art: 'nav',
+            title: 'The top bar\nis the map.',
+            body: 'Tap the novel name to switch books. Tap the chapter name or the menu button to jump to any chapter. Both stay at the top of every page.',
+            demo: '<div class="tour-bar">' +
+                '<span class="tour-menu"><i></i><i></i><i></i></span>' +
+                '<div class="tour-center">' +
+                '<span class="tour-target"><b data-demo-book>NOVEL</b><small>SWITCH NOVEL</small></span>' +
+                '<i class="tour-dot"></i>' +
+                '<span class="tour-target"><b data-demo-chapter>CHAPTER 01</b><small>CHOOSE CHAPTER</small></span>' +
+                '</div>' +
+                '<span class="tour-aa">Aa</span>' +
+                '</div>' +
+                '<div class="tour-caption">Tap a title to open its list</div>'
         },
         {
             kicker: 'TURNING',
@@ -1833,11 +1978,12 @@
             kicker: 'LIBRARY',
             art: 'sync',
             title: 'Always\ncurrent.',
-            body: 'Every time you open the app it checks the site for new chapters, edits and removals, and keeps them here for reading offline.'
+            body: 'Every time you open the app \u2014 and every 15 minutes while reading \u2014 it checks for new chapters and edits. New builds can download and open Android\u2019s installer automatically, so the reader stays current.'
         }
     ];
 
     function showOnboarding() {
+        hideCoach();
         onboardStep = 0;
         el.onboard.hidden = false;
         document.body.classList.add('onboarding');
@@ -1851,6 +1997,17 @@
         el.onboardKicker.textContent = slide.kicker;
         el.onboardTitle.textContent = slide.title;
         el.onboardBody.textContent = slide.body;
+        el.onboardDemo.innerHTML = slide.demo || '';
+        el.onboardDemo.hidden = !slide.demo;
+        if (slide.demo) {
+            var demoBook = el.onboardDemo.querySelector('[data-demo-book]');
+            var demoChapter = el.onboardDemo.querySelector('[data-demo-chapter]');
+            if (demoBook) demoBook.textContent = state.book && book().short ? book().short : 'NOVEL';
+            if (demoChapter) {
+                demoChapter.textContent = state.chapter
+                    ? book().unit + ' ' + pad(state.chapter) : 'CHAPTER';
+            }
+        }
         el.onboardNext.textContent = onboardStep === ONBOARD.length - 1 ? 'START READING' : 'NEXT';
         el.onboardSkip.hidden = onboardStep === ONBOARD.length - 1;
 
@@ -1880,10 +2037,9 @@
             state.onboarded = true;
             store();
         }
+        coachPending = true;
+        maybeShowCoach();
         window.clearTimeout(chromeTimer);
-        chromeTimer = window.setTimeout(function () {
-            if (!openSheetId) showChrome(false);
-        }, 3200);
         // The first download starts when the tour is done, so it is visible
         // instead of happening behind the welcome screens.
         syncLibrary({ boot: true });
@@ -1925,10 +2081,26 @@
         el.prevBtn.addEventListener('click', function () { advance(-1); });
         el.nextBtn.addEventListener('click', function () { advance(1); });
 
-        el.menuBtn.addEventListener('click', function () { openSheet('contentsSheet'); });
-        el.displayBtn.addEventListener('click', function () { openSheet('displaySheet'); });
-        el.bookBtn.addEventListener('click', function () { openSheet('booksSheet'); });
-        el.chapterLabel.addEventListener('click', function () { openSheet('contentsSheet'); });
+        el.menuBtn.addEventListener('click', function () { hideCoach(); openSheet('contentsSheet'); });
+        el.displayBtn.addEventListener('click', function () { hideCoach(); openSheet('displaySheet'); });
+        el.bookBtn.addEventListener('click', function () { hideCoach(); openSheet('booksSheet'); });
+        el.chapterLabel.addEventListener('click', function () { hideCoach(); openSheet('contentsSheet'); });
+        el.permissionsBtn.addEventListener('click', function () {
+            closeSheets();
+            showPermissionSetup();
+        });
+        el.coachClose.addEventListener('click', hideCoach);
+        el.coachDone.addEventListener('click', hideCoach);
+        el.setupInstallBtn.addEventListener('click', function () {
+            nativeValue('openUpdateInstallSettings', null);
+            window.setTimeout(refreshPermissionSetup, 250);
+        });
+        el.setupNetworkBtn.addEventListener('click', function () {
+            nativeValue('openNetworkSettings', null);
+            window.setTimeout(refreshPermissionSetup, 250);
+        });
+        el.setupContinue.addEventListener('click', closePermissionSetup);
+        el.setupSkip.addEventListener('click', closePermissionSetup);
         el.switchBookBtn.addEventListener('click', function () { openSheet('booksSheet'); });
         el.tourBtn.addEventListener('click', function () {
             closeSheets();
@@ -2072,10 +2244,21 @@
             root.setProperty('--safe-bottom', insets.bottom + 'px');
             root.setProperty('--safe-left', insets.left + 'px');
             relayout();
+        },
+        onResume: function () {
+            refreshPermissionSetup();
         }
     };
 
     window.appHandleBack = function () {
+        if (!el.setup.hidden) {
+            closePermissionSetup();
+            return true;
+        }
+        if (coachVisible) {
+            hideCoach();
+            return true;
+        }
         if (!el.onboard.hidden) {
             if (onboardStep > 0) {
                 onboardStep--;
@@ -2129,8 +2312,12 @@
         bind();
         document.body.setAttribute('data-book', state.book || 'none');
 
-        if (state.onboarded) showChrome(true);
-        else showOnboarding();
+        if (state.onboarded) {
+            showChrome(true);
+            if (!state.coachSeen) coachPending = true;
+        }
+        else if (!permissionSetupNeeded()) showOnboarding();
+        if (permissionSetupNeeded()) showPermissionSetup();
 
         // The catalogue from the last successful check opens instantly; the
         // network check then runs behind it.

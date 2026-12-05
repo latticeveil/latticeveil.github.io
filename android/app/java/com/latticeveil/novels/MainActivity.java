@@ -8,6 +8,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.provider.Settings;
 import android.util.Log;
 import android.util.TypedValue;
@@ -153,6 +156,9 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        // Assets are replaced with a new APK; never let WebView serve an older
+        // book.js or tour page from its HTTP cache after an update.
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         web.addJavascriptInterface(new Bridge(), "LVChrome");
         web.setWebViewClient(new LocalClient());
@@ -174,7 +180,11 @@ public class MainActivity extends Activity {
         if (saved != null) {
             web.restoreState(saved);
         } else {
-            web.loadUrl("https://" + APP_HOST + "/www/index.html");
+            // A fresh launch after an APK update must not reuse an old cached
+            // copy of the tour or page engine. Chapter storage lives in
+            // IndexedDB, so clearing the WebView HTTP cache does not touch it.
+            web.clearCache(true);
+            web.loadUrl("https://" + APP_HOST + "/www/index.html?app=" + appVersionCode());
         }
 
         // Chapters keep arriving while the app is closed; the reader's own
@@ -187,6 +197,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         activityVisible = true;
+        notifyWebResume();
         // If a download finished while the app was in the background, open the
         // install prompt as soon as the reader is back in front of the user.
         if (installPending && readyUpdate != null && readyUpdate.isFile()) {
@@ -786,6 +797,14 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.LVNative&&window.LVNative.insets(" + t + "," + r + "," + b + "," + l + ")", null);
     }
 
+    private int appVersionCode() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception error) {
+            return 0;
+        }
+    }
+
     private final class Bridge {
         /**
          * Reading state, kept next to the app instead of the WebView's storage:
@@ -812,6 +831,88 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** API 26+ asks per app; older Android has one global unknown-sources switch. */
+        @JavascriptInterface
+        public boolean canInstallUpdates() {
+            if (Build.VERSION.SDK_INT < 26) {
+                try {
+                    return Settings.Secure.getInt(
+                            getContentResolver(), Settings.Secure.INSTALL_NON_MARKET_APPS) == 1;
+                } catch (Exception ignored) {
+                    return false;
+                }
+            }
+            return getPackageManager().canRequestPackageInstalls();
+        }
+
+        @JavascriptInterface
+        public boolean isOnline() {
+            ConnectivityManager manager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (manager == null) return false;
+            Network network = manager.getActiveNetwork();
+            if (network == null) return false;
+            NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+            return capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        }
+
+        @JavascriptInterface
+        public void openUpdateInstallSettings() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent intent;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName()));
+                    } else {
+                        // Android 7 and earlier use one system-wide switch.
+                        intent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        startActivity(intent);
+                    } catch (Exception error) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_SETTINGS));
+                        } catch (Exception ignored) {
+                            Toast.makeText(MainActivity.this, "Open Android Settings to allow installs.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openNetworkSettings() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent intent = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        startActivity(intent);
+                    } catch (Exception error) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_SETTINGS));
+                        } catch (Exception ignored) { /* no settings app */ }
+                    }
+                }
+            });
+        }
+    }
+
+    private void notifyWebResume() {
+        if (web == null) return;
+        try {
+            web.evaluateJavascript(
+                    "window.LVNative&&window.LVNative.onResume&&window.LVNative.onResume()", null);
+        } catch (Exception ignored) {
+            // The WebView can be between pages while the activity resumes.
+        }
     }
 
     /* -------------------------------------------------------------- assets */
@@ -820,6 +921,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             pushInsets();
+            notifyWebResume();
         }
 
         @Override

@@ -124,6 +124,7 @@
             </div>
         </div>
         <button id="tourBtn" class="ghost-btn">SHOW THE TOUR AGAIN</button>
+        <button id="permissionsBtn" class="ghost-btn">APP PERMISSIONS &amp; UPDATES</button>
     </div>
 </section>
 
@@ -143,6 +144,7 @@
         <p id="onboardKicker" class="onboard-kicker">LATTICEVEIL READER</p>
         <h1 id="onboardTitle" class="onboard-title">Two novels, one quiet place.</h1>
         <p id="onboardBody" class="onboard-body"></p>
+        <div id="onboardDemo" class="onboard-demo" aria-hidden="true" hidden></div>
         <div class="onboard-actions">
             <div id="onboardDots" class="onboard-dots"></div>
             <button id="onboardNext" class="onboard-next">NEXT</button>
@@ -150,6 +152,53 @@
         <button id="onboardSkip" class="onboard-skip">SKIP THE TOUR</button>
     </div>
 </section>
+
+<section id="setup" class="setup" aria-label="App permissions" hidden>
+    <div class="setup-inner">
+        <p class="setup-kicker">ONE-TIME SETUP</p>
+        <h1 class="setup-title">Keep the shelf<br>current.</h1>
+        <p class="setup-body">Two Android permissions keep LatticeVeil Reader up to date. You can change either one later under <strong>Aa &rarr; App permissions</strong>.</p>
+
+        <div class="setup-card">
+            <div class="setup-row">
+                <span class="setup-num">01</span>
+                <div class="setup-copy">
+                    <strong>Install updates</strong>
+                    <span id="setupInstallStatus">Not allowed yet</span>
+                </div>
+                <button id="setupInstallBtn" class="setup-action">ALLOW</button>
+            </div>
+            <p class="setup-hint">Android calls this &ldquo;Install unknown apps.&rdquo; It lets verified LatticeVeil updates open the installer automatically.</p>
+        </div>
+
+        <div class="setup-card">
+            <div class="setup-row">
+                <span class="setup-num">02</span>
+                <div class="setup-copy">
+                    <strong>Internet access</strong>
+                    <span id="setupNetworkStatus">Checking connection&hellip;</span>
+                </div>
+                <button id="setupNetworkBtn" class="setup-action" hidden>SETTINGS</button>
+            </div>
+            <p class="setup-hint">Android grants network access when the app is installed. It is used only to download chapters and check for updates.</p>
+        </div>
+
+        <button id="setupContinue" class="setup-continue">CONTINUE</button>
+        <button id="setupSkip" class="setup-skip">NOT NOW</button>
+    </div>
+</section>
+
+<div id="coach" class="coach" role="dialog" aria-label="Navigation tip" hidden>
+    <div class="coach-card">
+        <div class="coach-head">
+            <p class="coach-kicker">FIND YOUR WAY</p>
+            <button id="coachClose" class="coach-close" aria-label="Close tip">&times;</button>
+        </div>
+        <h2>Everything starts at the top.</h2>
+        <p>Tap <strong id="coachBookName">the novel name</strong> to switch novels. Tap <strong id="coachChapterName">the chapter name</strong> or the <strong>&#9776;</strong> button to choose a chapter.</p>
+        <button id="coachDone" class="coach-done">GOT IT</button>
+    </div>
+</div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
