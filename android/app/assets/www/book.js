@@ -37,6 +37,7 @@
         seen: {},
         onboarded: false,
         permissionSeen: false,
+        permissionOptOut: false,
         coachSeen: false
     };
 
@@ -71,7 +72,6 @@
     var sweep = null;
     var sheetBack = null;
     var sheetStatic = null;
-    var setupPoll = 0;
     var coachVisible = false;
     var coachPending = false;
 
@@ -225,6 +225,7 @@
             seen: state.seen,
             onboarded: state.onboarded,
             permissionSeen: state.permissionSeen,
+            permissionOptOut: state.permissionOptOut,
             coachSeen: state.coachSeen
         });
     }
@@ -260,6 +261,7 @@
             if (data.seen && typeof data.seen === 'object') state.seen = data.seen;
             if (data.onboarded) state.onboarded = true;
             if (data.permissionSeen) state.permissionSeen = true;
+            if (data.permissionOptOut) state.permissionOptOut = true;
             if (data.coachSeen) state.coachSeen = true;
             // "slide" was the old name for the animated turn.
             if (state.settings.turn === 'slide') state.settings.turn = 'page';
@@ -1861,20 +1863,12 @@
         el.setupSkip.hidden = allowed;
     }
 
-    function stopSetupPoll() {
-        if (setupPoll) {
-            window.clearInterval(setupPoll);
-            setupPoll = 0;
-        }
-    }
-
-    function startSetupPoll() {
-        stopSetupPoll();
-        setupPoll = window.setInterval(refreshPermissionSetup, 800);
-    }
-
     function permissionSetupNeeded() {
-        return nativeChromeAvailable() && !state.permissionSeen && !installAllowed();
+        if (!nativeChromeAvailable() || state.permissionOptOut) return false;
+        // Show once even when installs are already allowed, so the network
+        // row is acknowledged. If installs are blocked, keep offering it on
+        // later openings unless the reader explicitly opted out.
+        return !state.permissionSeen || !installAllowed();
     }
 
     function showPermissionSetup() {
@@ -1885,16 +1879,15 @@
         hideCoach();
         el.setup.hidden = false;
         refreshPermissionSetup();
-        startSetupPoll();
     }
 
-    function closePermissionSetup() {
+    function closePermissionSetup(mode) {
         el.setup.hidden = true;
-        stopSetupPoll();
-        if (!state.permissionSeen) {
+        if (mode === 'continue') {
             state.permissionSeen = true;
-            store();
+            state.permissionOptOut = !installAllowed();
         }
+        store();
         if (!state.onboarded && el.onboard.hidden) showOnboarding();
         maybeShowCoach();
     }
@@ -2099,7 +2092,9 @@
             nativeValue('openNetworkSettings', null);
             window.setTimeout(refreshPermissionSetup, 250);
         });
-        el.setupContinue.addEventListener('click', closePermissionSetup);
+        el.setupContinue.addEventListener('click', function () {
+            closePermissionSetup('continue');
+        });
         el.setupSkip.addEventListener('click', closePermissionSetup);
         el.switchBookBtn.addEventListener('click', function () { openSheet('booksSheet'); });
         el.tourBtn.addEventListener('click', function () {

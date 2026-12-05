@@ -840,7 +840,9 @@ public class MainActivity extends Activity {
                     return Settings.Secure.getInt(
                             getContentResolver(), Settings.Secure.INSTALL_NON_MARKET_APPS) == 1;
                 } catch (Exception ignored) {
-                    return false;
+                    // If an OEM hides the legacy toggle, do not trap the reader
+                    // behind a permission screen we cannot verify.
+                    return true;
                 }
             }
             return getPackageManager().canRequestPackageInstalls();

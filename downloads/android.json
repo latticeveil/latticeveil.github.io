@@ -1,9 +1,9 @@
 {
   "package": "com.latticeveil.novels",
-  "versionCode": 15,
-  "versionName": "0.8.1",
-  "size": 222789,
-  "sha256": "f6d64883197857c353d3d37f3e8bea5ffa8770c4b1d1c3dd102f5c2a7d16b49f",
+  "versionCode": 16,
+  "versionName": "0.8.2",
+  "size": 222788,
+  "sha256": "f82f6b2a118c4ff22064988f39551cb62db4a0a6ea1f45cf326b3e34421bec06",
   "url": "https://latticeveil.github.io/downloads/LatticeVeilReader.apk",
-  "built": "2026-12-05T01:56:38Z"
+  "built": "2026-12-05T02:05:16Z"
 }
