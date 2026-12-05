@@ -591,7 +591,7 @@
             el.flowHint.textContent = flow === 'vertical'
                 ? 'Swipe up for the next page, down for the previous one.'
                 : (flow === 'scroll'
-                    ? 'Continuous vertical scroll. Use the top bar to change chapters.'
+                    ? 'Continuous vertical scroll. Use the chapter arrows or the top bar to change chapters.'
                     : 'Swipe left or right for the next page.');
         }
     }
@@ -634,7 +634,6 @@
             layout = {
                 per: 1, pageW: vw, pageH: vh, gap: 0, pad: pad, step: 0,
                 top: TOP_BAR + insets.top, vw: vw, vh: vh, cols: 1, spreads: 1,
-                scroll: true
             };
             document.body.setAttribute('data-pages', 'one');
             el.pagesHint.textContent = 'One continuous column; there are no pages to turn.';
@@ -777,7 +776,10 @@
         abortTurns();
         measure();
         if (!loaded) return;
-        if (flowMode() === 'scroll') setScrollRatio(ratio);
+        if (flowMode() === 'scroll') {
+            setScrollRatio(ratio);
+            rememberPlace();
+        }
         else goToSpread(Math.round(ratio * (layout.spreads - 1)), false);
     }
 
@@ -1106,12 +1108,16 @@
         void pane.offsetWidth;
         pane.classList.add('v-out-' + name);
         window.setTimeout(function () {
-            swap();
-            pane.classList.remove('v-out-' + name);
-            pane.classList.add('v-in-' + name);
-            window.setTimeout(function () {
-                pane.classList.remove('v-in-' + name);
-            }, 240);
+            var result = swap();
+            var settle = function () {
+                pane.classList.remove('v-out-' + name);
+                pane.classList.add('v-in-' + name);
+                window.setTimeout(function () {
+                    pane.classList.remove('v-in-' + name);
+                }, 240);
+            };
+            if (result && typeof result.then === 'function') result.then(settle, settle);
+            else settle();
         }, 155);
     }
 
@@ -1127,7 +1133,7 @@
             return;
         }
         verticalPaneSwap(direction, function () {
-            openChapter(state.book, next, direction > 0 ? 'start' : 'end');
+            return openChapter(state.book, next, direction > 0 ? 'start' : 'end');
         });
     }
 
@@ -1301,7 +1307,7 @@
         }
         if (flowMode() === 'vertical') {
             verticalPaneSwap(direction, function () {
-                openChapter(state.book, next, direction > 0 ? 'start' : 'end');
+                return openChapter(state.book, next, direction > 0 ? 'start' : 'end');
             });
             return;
         }
