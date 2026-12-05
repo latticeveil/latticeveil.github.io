@@ -32,6 +32,7 @@
             theme: 'night',
             margins: 'regular',
             pages: 'auto',
+            flow: 'horizontal',
             turn: 'page'
         },
         seen: {},
@@ -74,14 +75,16 @@
     var sheetStatic = null;
     var coachVisible = false;
     var coachPending = false;
+    var lastRatio = 0;
 
     ['stage', 'pane', 'flow', 'chapterLabel', 'bookBtn',
         'pageInfo', 'railFill', 'prevBtn', 'nextBtn', 'menuBtn', 'displayBtn', 'backdrop',
         'contentsSheet', 'booksSheet', 'displaySheet', 'chapterList', 'bookList', 'syncBtn',
         'switchBookBtn', 'syncNote', 'tourBtn',
         'library', 'libraryKicker', 'libraryTitle', 'libraryBody', 'libraryBar', 'libraryTrack', 'libraryRetry',
-        'toast', 'fetchChip', 'fetchChipText', 'pagesSeg', 'turnSeg', 'marginSeg',
-        'sizeRange', 'leadRange', 'sizeValue', 'leadValue', 'themeRow', 'pagesHint',
+        'toast', 'fetchChip', 'fetchChipText', 'pagesSeg', 'flowSeg', 'turnSeg', 'marginSeg',
+        'sizeRange', 'leadRange', 'sizeValue', 'leadValue', 'themeRow', 'pagesHint', 'flowHint',
+        'pagesField', 'turnField',
         'onboard', 'onboardArt', 'onboardKicker', 'onboardTitle', 'onboardBody',
         'onboardDemo', 'onboardDots', 'onboardNext', 'onboardSkip',
         'setup', 'setupInstallStatus', 'setupInstallBtn', 'setupNetworkStatus',
@@ -265,6 +268,9 @@
             if (data.coachSeen) state.coachSeen = true;
             // "slide" was the old name for the animated turn.
             if (state.settings.turn === 'slide') state.settings.turn = 'page';
+            if (state.settings.flow !== 'vertical' && state.settings.flow !== 'scroll') {
+                state.settings.flow = 'horizontal';
+            }
         } catch (error) {
             /* corrupt state: start clean */
         }
@@ -563,14 +569,81 @@
 
     /* ---------------------------------------------------------- page layout */
 
+    function flowMode() {
+        return state.settings.flow || 'horizontal';
+    }
+
+    function applyFlow() {
+        var flow = flowMode();
+        document.body.setAttribute('data-flow', flow);
+        if (el.pane) {
+            el.pane.style.transform = '';
+            el.pane.classList.remove('v-out-up', 'v-out-down', 'v-in-up', 'v-in-down');
+        }
+        if (el.turnField) el.turnField.hidden = flow !== 'horizontal';
+        if (el.pagesField) el.pagesField.hidden = flow === 'scroll';
+        if (flow === 'scroll') showChrome(true);
+        if (el.prevBtn) {
+            el.prevBtn.setAttribute('aria-label', flow === 'scroll' ? 'Previous chapter' : 'Previous page');
+            el.nextBtn.setAttribute('aria-label', flow === 'scroll' ? 'Next chapter' : 'Next page');
+        }
+        if (el.flowHint) {
+            el.flowHint.textContent = flow === 'vertical'
+                ? 'Swipe up for the next page, down for the previous one.'
+                : (flow === 'scroll'
+                    ? 'Continuous vertical scroll. Use the top bar to change chapters.'
+                    : 'Swipe left or right for the next page.');
+        }
+    }
+
+    function scrollRatio() {
+        if (!el.pane) return 0;
+        var max = el.pane.scrollHeight - el.pane.clientHeight;
+        return max > 0 ? clamp(el.pane.scrollTop / max, 0, 1) : 0;
+    }
+
+    function setScrollRatio(ratio) {
+        if (!el.pane) return;
+        var max = Math.max(0, el.pane.scrollHeight - el.pane.clientHeight);
+        el.pane.scrollTop = clamp(ratio || 0, 0, 1) * max;
+        lastRatio = scrollRatio();
+        updateChrome();
+    }
+
     function measure() {
         var settings = state.settings;
         var vw = window.innerWidth;
         var vh = window.innerHeight;
         var wide = vw >= 620;
         var pad = Math.round((MARGINS[settings.margins] || MARGINS.regular) * (wide ? 1.7 : 1));
+
+        if (settings.flow === 'scroll') {
+            var scrollStyle = el.flow.style;
+            scrollStyle.position = 'relative';
+            scrollStyle.left = '0px';
+            scrollStyle.top = '0px';
+            scrollStyle.width = 'auto';
+            scrollStyle.height = 'auto';
+            scrollStyle.columnWidth = 'auto';
+            scrollStyle.columnGap = 'normal';
+            scrollStyle.transform = 'none';
+            scrollStyle.fontSize = Number(settings.size).toFixed(2) + 'px';
+            scrollStyle.lineHeight = String(settings.leading);
+            scrollStyle.padding = (TOP_BAR + insets.top + 14) + 'px ' + pad + 'px '
+                + (BOTTOM_BAR + insets.bottom + 28) + 'px';
+            layout = {
+                per: 1, pageW: vw, pageH: vh, gap: 0, pad: pad, step: 0,
+                top: TOP_BAR + insets.top, vw: vw, vh: vh, cols: 1, spreads: 1,
+                scroll: true
+            };
+            document.body.setAttribute('data-pages', 'one');
+            el.pagesHint.textContent = 'One continuous column; there are no pages to turn.';
+            return;
+        }
+
         var top = TOP_BAR + insets.top + 8;
         var bottom = BOTTOM_BAR + insets.bottom + 8;
+        el.pane.scrollTop = 0;
 
         var per = settings.pages === 'two' ? 2 : (settings.pages === 'one' ? 1 : (wide ? 2 : 1));
         var gap = Math.round(pad * (per === 2 ? 2.4 : 2));
@@ -579,10 +652,12 @@
         var fontSize = settings.size * (per === 2 ? (wide ? 1.16 : 1.08) : 1);
 
         var style = el.flow.style;
+        style.position = 'absolute';
         style.left = pad + 'px';
         style.top = top + 'px';
         style.width = (per * pageW + (per - 1) * gap) + 'px';
         style.height = pageH + 'px';
+        style.padding = '0';
         style.columnWidth = pageW + 'px';
         style.columnGap = gap + 'px';
         style.fontSize = fontSize.toFixed(2) + 'px';
@@ -635,15 +710,26 @@
     }
 
     function ratioNow() {
+        if (flowMode() === 'scroll') return scrollRatio();
         return layout.spreads > 1 ? state.spread / (layout.spreads - 1) : 0;
     }
 
     function updateChrome() {
+        if (flowMode() === 'scroll') {
+            var scroll = scrollRatio();
+            lastRatio = scroll;
+            el.pageInfo.textContent = Math.round(scroll * 100) + '%';
+            el.railFill.style.width = (scroll * 100) + '%';
+            el.prevBtn.disabled = false;
+            el.nextBtn.disabled = false;
+            return;
+        }
         el.pageInfo.textContent = (state.spread + 1) + ' / ' + layout.spreads;
         var pct = layout.spreads > 1 ? (state.spread / (layout.spreads - 1)) * 100 : 100;
         el.railFill.style.width = pct + '%';
         el.prevBtn.disabled = false;
         el.nextBtn.disabled = false;
+        lastRatio = ratioNow();
     }
 
     function rememberPlace() {
@@ -651,12 +737,14 @@
         var place = state.places[state.book] || {};
         place.chapter = state.chapter;
         place.ratio = ratioNow();
+        lastRatio = place.ratio;
         state.places[state.book] = place;
         window.clearTimeout(saveTimer);
         saveTimer = window.setTimeout(store, 350);
     }
 
     function goToSpread(spread, animate) {
+        if (flowMode() === 'scroll') return;
         if (layout.vw !== window.innerWidth || layout.vh !== window.innerHeight) {
             measure();
         }
@@ -684,10 +772,13 @@
     }
 
     function relayout() {
-        var ratio = ratioNow();
+        applyFlow();
+        var ratio = lastRatio;
         abortTurns();
         measure();
-        if (loaded) goToSpread(Math.round(ratio * (layout.spreads - 1)), false);
+        if (!loaded) return;
+        if (flowMode() === 'scroll') setScrollRatio(ratio);
+        else goToSpread(Math.round(ratio * (layout.spreads - 1)), false);
     }
 
     /* ----------------------------------------------------------- page turn */
@@ -1003,8 +1094,47 @@
         if (sweep === turn) sweep = null;
     }
 
+    function verticalPaneSwap(direction, swap) {
+        var pane = el.pane;
+        var name = direction > 0 ? 'up' : 'down';
+        pane.classList.remove('v-out-up', 'v-out-down', 'v-in-up', 'v-in-down');
+        if (reducedMotion()) {
+            swap();
+            return;
+        }
+        // Force the class removal to take effect before adding the next half.
+        void pane.offsetWidth;
+        pane.classList.add('v-out-' + name);
+        window.setTimeout(function () {
+            swap();
+            pane.classList.remove('v-out-' + name);
+            pane.classList.add('v-in-' + name);
+            window.setTimeout(function () {
+                pane.classList.remove('v-in-' + name);
+            }, 240);
+        }, 155);
+    }
+
+    function verticalAdvance(direction) {
+        var target = state.spread + direction;
+        if (target >= 0 && target < layout.spreads) {
+            verticalPaneSwap(direction, function () { goToSpread(target, false); });
+            return;
+        }
+        var next = state.chapter + direction;
+        if (!findChapter(next)) {
+            toast(direction > 0 ? 'Last chapter' : 'First chapter');
+            return;
+        }
+        verticalPaneSwap(direction, function () {
+            openChapter(state.book, next, direction > 0 ? 'start' : 'end');
+        });
+    }
+
     function advance(direction) {
         abortTurns();
+        if (flowMode() === 'scroll') { turnChapter(direction); return; }
+        if (flowMode() === 'vertical') { verticalAdvance(direction); return; }
         if (state.settings.turn === 'page' && !reducedMotion()) {
             var target = state.spread + direction;
             if (target >= 0 && target < layout.spreads) {
@@ -1116,20 +1246,26 @@
             measure();
 
             var place = state.places[which] || {};
-            var spread = 0;
-            if (where === 'end') spread = layout.spreads - 1;
-            else if (where === 'resume' && place.chapter === target) {
-                spread = Math.round((place.ratio || 0) * (layout.spreads - 1));
-            }
+            var ratio = 0;
+            if (where === 'end') ratio = 1;
+            else if (where === 'resume' && place.chapter === target) ratio = place.ratio || 0;
+            var spread = Math.round(ratio * (layout.spreads - 1));
 
-            window.LVBook.last = { where: where, spreads: layout.spreads, target: spread };
-            goToSpread(spread, false);
-            loaded = true;
+            window.LVBook.last = { where: where, spreads: layout.spreads, target: spread, ratio: ratio };
+            if (flowMode() === 'scroll') {
+                state.spread = 0;
+                loaded = true;
+                setScrollRatio(ratio);
+            } else {
+                goToSpread(spread, false);
+                loaded = true;
+            }
             state.seen[which + ':' + target] = 1;
             rememberPlace();
             el.bookBtn.textContent = book().short;
             el.chapterLabel.textContent = book().unit + ' ' + pad(target);
-            el.prevBtn.setAttribute('aria-label', 'Previous page');
+            el.prevBtn.setAttribute('aria-label', flowMode() === 'scroll' ? 'Previous chapter' : 'Previous page');
+            el.nextBtn.setAttribute('aria-label', flowMode() === 'scroll' ? 'Next chapter' : 'Next page');
             hideLibrary();
             maybeShowCoach();
             updateChrome();
@@ -1154,8 +1290,19 @@
     function turnChapter(direction) {
         var next = state.chapter + direction;
         if (!findChapter(next)) {
-            paint(offsetOf(state.spread), true);
+            if (flowMode() !== 'scroll') paint(offsetOf(state.spread), true);
             toast(direction > 0 ? 'Last chapter' : 'First chapter');
+            return;
+        }
+
+        if (flowMode() === 'scroll') {
+            openChapter(state.book, next, direction > 0 ? 'start' : 'end');
+            return;
+        }
+        if (flowMode() === 'vertical') {
+            verticalPaneSwap(direction, function () {
+                openChapter(state.book, next, direction > 0 ? 'start' : 'end');
+            });
             return;
         }
 
@@ -1184,6 +1331,9 @@
     /* ------------------------------------------------------------ gestures */
 
     function onPointerDown(event) {
+        // In continuous mode the pane is a real scroller; let Android pan it
+        // instead of capturing the pointer for a page turn.
+        if (flowMode() === 'scroll') return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         if (event.target.closest && event.target.closest('button')) return;
         // A second finger must not replace the gesture in progress. A stale
@@ -1239,6 +1389,15 @@
             if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
             drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
         }
+
+        if (flowMode() === 'vertical') {
+            if (drag.axis !== 'y') return;
+            drag.moved = true;
+            // A small live lift makes the swipe feel connected to the page;
+            // the full transition happens on release.
+            el.pane.style.transform = 'translate3d(0,' + clamp(dy * 0.18, -34, 34) + 'px,0)';
+            return;
+        }
         if (drag.axis !== 'x') return;
 
         drag.moved = true;
@@ -1266,6 +1425,14 @@
         releasePointer(gesture.id);
 
         if (!gesture.moved) {
+            if (flowMode() === 'vertical') {
+                var height = window.innerHeight;
+                var y = event.clientY / height;
+                if (y < 0.24) advance(-1);
+                else if (y > 0.76) advance(1);
+                else toggleChrome();
+                return;
+            }
             var width = window.innerWidth;
             var x = event.clientX / width;
             if (x < 0.24) advance(-1);
@@ -1276,6 +1443,14 @@
 
         var elapsed = Math.max(1, Date.now() - gesture.t0);
         var speed = Math.abs(gesture.dx) / elapsed;
+
+        if (flowMode() === 'vertical') {
+            el.pane.style.transform = '';
+            var verticalSpeed = Math.abs(gesture.dy) / elapsed;
+            var verticalCommit = Math.abs(gesture.dy) > window.innerHeight * 0.16 || verticalSpeed > 0.5;
+            if (verticalCommit) advance(gesture.dy < 0 ? 1 : -1);
+            return;
+        }
 
         if (gesture.turn) {
             var turn = gesture.turn;
@@ -1316,6 +1491,10 @@
         var gesture = drag;
         drag = null;
         releasePointer(gesture.id);
+        if (flowMode() === 'vertical') {
+            el.pane.style.transform = '';
+            return;
+        }
         if (gesture.turn) {
             cancelTurn(gesture.turn);
         } else if (gesture.moved && state.settings.turn !== 'page') {
@@ -1357,7 +1536,7 @@
     }
 
     function syncSegments() {
-        [['pagesSeg', 'pages'], ['turnSeg', 'turn'], ['marginSeg', 'margins']].forEach(function (pair) {
+        [['pagesSeg', 'pages'], ['flowSeg', 'flow'], ['turnSeg', 'turn'], ['marginSeg', 'margins']].forEach(function (pair) {
             var buttons = el[pair[0]].querySelectorAll('button');
             for (var i = 0; i < buttons.length; i++) {
                 buttons[i].setAttribute('aria-pressed',
@@ -1965,7 +2144,7 @@
             kicker: 'DISPLAY',
             art: 'pages',
             title: 'One page\nor two.',
-            body: 'A phone reads one page at a time. A tablet opens a spread, like a book held open. Text size, spacing, margins and theme live under Aa.'
+            body: 'A phone reads one page at a time. A tablet opens a spread, like a book held open. Under Aa, choose horizontal or vertical page turns, or continuous scroll, along with text size, spacing, margins and theme.'
         },
         {
             kicker: 'LIBRARY',
@@ -2044,6 +2223,7 @@
         seg.addEventListener('click', function (event) {
             var button = event.target.closest('button[data-value]');
             if (!button) return;
+            if (key === 'flow') rememberPlace();
             state.settings[key] = button.getAttribute('data-value');
             syncSegments();
             store();
@@ -2070,6 +2250,13 @@
             if (!target) return;
             openChapter(state.book, Number(target.getAttribute('data-goto')), 'start');
         });
+
+        el.pane.addEventListener('scroll', function () {
+            if (!loaded || flowMode() !== 'scroll') return;
+            lastRatio = scrollRatio();
+            updateChrome();
+            rememberPlace();
+        }, { passive: true });
 
         el.prevBtn.addEventListener('click', function () { advance(-1); });
         el.nextBtn.addEventListener('click', function () { advance(1); });
@@ -2129,6 +2316,7 @@
         });
 
         assignDataset(el.pagesSeg, 'pages', true);
+        assignDataset(el.flowSeg, 'flow', true);
         assignDataset(el.turnSeg, 'turn', false);
         assignDataset(el.marginSeg, 'margins', true);
 
@@ -2218,6 +2406,21 @@
         }, 750);
 
         document.addEventListener('keydown', function (event) {
+            if (flowMode() === 'scroll') {
+                if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+                    event.preventDefault();
+                    el.pane.scrollTop += Math.round(window.innerHeight * 0.82);
+                } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+                    event.preventDefault();
+                    el.pane.scrollTop -= Math.round(window.innerHeight * 0.82);
+                }
+                return;
+            }
+            if (flowMode() === 'vertical') {
+                if (event.key === 'ArrowDown') advance(1);
+                else if (event.key === 'ArrowUp') advance(-1);
+                return;
+            }
             if (event.key === 'ArrowRight') advance(1);
             else if (event.key === 'ArrowLeft') advance(-1);
         });
@@ -2304,6 +2507,7 @@
         restore();
         applyTheme();
         syncSegments();
+        applyFlow();
         bind();
         document.body.setAttribute('data-book', state.book || 'none');
 

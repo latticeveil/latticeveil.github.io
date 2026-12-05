@@ -105,6 +105,11 @@ body {
 .pane.anim-in-right { animation: paneInRight 240ms cubic-bezier(.16, .84, .44, 1) backwards; }
 .pane.anim-in-left { animation: paneInLeft 240ms cubic-bezier(.16, .84, .44, 1) backwards; }
 
+.pane.v-out-up { animation: paneVOutUp 150ms cubic-bezier(.4, 0, 1, 1) forwards; }
+.pane.v-out-down { animation: paneVOutDown 150ms cubic-bezier(.4, 0, 1, 1) forwards; }
+.pane.v-in-up { animation: paneVInUp 220ms cubic-bezier(.16, .84, .44, 1) backwards; }
+.pane.v-in-down { animation: paneVInDown 220ms cubic-bezier(.16, .84, .44, 1) backwards; }
+
 @keyframes paneOutLeft {
     to { transform: translate3d(-32%, 0, 0); opacity: 0; }
 }
@@ -117,6 +122,24 @@ body {
 }
 @keyframes paneInLeft {
     from { transform: translate3d(-26%, 0, 0); opacity: 0; }
+    to { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+
+@keyframes paneVOutUp {
+    to { transform: translate3d(0, -12%, 0); opacity: 0; }
+}
+
+@keyframes paneVOutDown {
+    to { transform: translate3d(0, 12%, 0); opacity: 0; }
+}
+
+@keyframes paneVInUp {
+    from { transform: translate3d(0, 12%, 0); opacity: 0; }
+    to { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+
+@keyframes paneVInDown {
+    from { transform: translate3d(0, -12%, 0); opacity: 0; }
     to { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 
@@ -148,6 +171,43 @@ body {
 }
 
 body[data-pages="two"] .flow { text-align: justify; }
+
+/* Continuous mode turns the pane into the scroller and releases the flow
+   from its fixed columns. The top and bottom padding keep the fixed chrome
+   from sitting over the first and last lines. */
+body[data-flow="scroll"] .stage { touch-action: pan-y; }
+
+body[data-flow="scroll"] { touch-action: pan-y; }
+
+body[data-flow="scroll"] .pane {
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+body[data-flow="scroll"] .pane::-webkit-scrollbar { width: 0; height: 0; }
+
+body[data-flow="scroll"] .chrome.top,
+body[data-flow="scroll"] .chrome.bottom {
+    background: var(--bg);
+}
+
+body[data-flow="scroll"] .flow {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    height: auto;
+    column-width: auto;
+    column-gap: normal;
+    transform: none !important;
+    transition: none;
+    text-align: left;
+    will-change: auto;
+}
 
 .flow h1,
 .flow h2,
@@ -395,6 +455,17 @@ body.chrome-off .chrome.bottom { transform: translateY(12px); }
 .page-btn:disabled { opacity: .3; }
 .page-btn:active:not(:disabled) { color: var(--accent); }
 
+body[data-flow="scroll"] .pager .page-btn { display: none; }
+body[data-flow="scroll"] .pager { justify-content: center; }
+
+body[data-flow="vertical"] #prevBtn svg { transform: rotate(90deg); }
+body[data-flow="vertical"] #nextBtn svg { transform: rotate(90deg); }
+
+#flowSeg button {
+    font-size: 8px;
+    letter-spacing: .08em;
+}
+
 .page-info {
     min-width: 74px;
     text-align: center;
@@ -611,6 +682,8 @@ body.chrome-off .chrome.bottom { transform: translateY(12px); }
     padding: 12px 4px 16px;
     border-bottom: 1px solid var(--rule);
 }
+
+.field[hidden] { display: none; }
 
 .field:last-child { border-bottom: 0; }
 

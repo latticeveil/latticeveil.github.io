@@ -81,7 +81,7 @@
         <button class="sheet-close" data-close aria-label="Close">&times;</button>
     </div>
     <div class="sheet-body">
-        <div class="field">
+        <div class="field" id="pagesField">
             <span class="field-label">PAGE LAYOUT</span>
             <div class="seg" id="pagesSeg">
                 <button data-value="auto">AUTO</button>
@@ -91,6 +91,15 @@
             <p class="field-hint" id="pagesHint">Auto: two pages on tablets, one on phones.</p>
         </div>
         <div class="field">
+            <span class="field-label">READING FLOW</span>
+            <div class="seg" id="flowSeg">
+                <button data-value="horizontal">HORIZONTAL</button>
+                <button data-value="vertical">VERTICAL</button>
+                <button data-value="scroll">SCROLL</button>
+            </div>
+            <p class="field-hint" id="flowHint">Swipe left or right for the next page.</p>
+        </div>
+        <div class="field" id="turnField">
             <span class="field-label">PAGE TURN</span>
             <div class="seg" id="turnSeg">
                 <button data-value="page">PAGE</button>
