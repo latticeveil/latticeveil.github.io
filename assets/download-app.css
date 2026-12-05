@@ -1,0 +1,318 @@
+/* Shared in-page download sheet: used by the home page and both readers. */
+body.lv-dl-open {
+  overflow: hidden;
+}
+
+.lv-dl-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(2, 6, 10, 0.8);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.lv-dl-overlay[hidden] {
+  display: none !important;
+}
+
+.lv-dl-card {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  color: #f2f5f8;
+  background: #0d1117;
+  border: 1px solid rgba(56, 225, 255, 0.55);
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(56, 225, 255, 0.08) inset;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.lv-dl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
+}
+
+.lv-dl-kicker {
+  margin: 0 0 6px;
+  color: #38e1ff;
+  font-family: 'Press Start 2P', 'Inter', monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.lv-dl-head h2 {
+  margin: 0;
+  color: #f2f5f8;
+  font-size: clamp(1.45rem, 4vw, 1.9rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.lv-dl-close {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: #aab3bd;
+  background: transparent;
+  border: 1px solid rgba(170, 179, 189, 0.35);
+  border-radius: 50%;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lv-dl-close:hover,
+.lv-dl-close:focus-visible {
+  color: #f2f5f8;
+  border-color: #38e1ff;
+  outline: none;
+}
+
+.lv-dl-lead {
+  margin: 0 0 18px;
+  color: #aab3bd;
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.lv-dl-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.lv-dl-option {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: #121820;
+  border: 1px solid rgba(56, 225, 255, 0.28);
+  border-radius: 14px;
+}
+
+.lv-dl-option--game {
+  background: #0f141b;
+  border-color: rgba(170, 179, 189, 0.22);
+  border-style: dashed;
+}
+
+.lv-dl-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: #38e1ff;
+  background: rgba(56, 225, 255, 0.09);
+  border: 1px solid rgba(56, 225, 255, 0.28);
+  border-radius: 11px;
+}
+
+.lv-dl-option--game .lv-dl-icon {
+  color: #9aa7b3;
+  background: rgba(170, 179, 189, 0.07);
+  border-color: rgba(170, 179, 189, 0.22);
+}
+
+.lv-dl-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.lv-dl-body {
+  flex: 1 1 auto;
+}
+
+.lv-dl-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.lv-dl-title-row h3 {
+  margin: 0;
+  color: #f2f5f8;
+  font-size: 1.06rem;
+  line-height: 1.25;
+}
+
+.lv-dl-badge {
+  display: inline-block;
+  padding: 3px 7px;
+  color: #0b0d10;
+  background: #38e1ff;
+  border-radius: 4px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.lv-dl-badge--soon {
+  color: #d9c38a;
+  background: rgba(217, 195, 138, 0.12);
+  border: 1px solid rgba(217, 195, 138, 0.4);
+}
+
+.lv-dl-copy {
+  margin: 0;
+  color: #9aa7b3;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.lv-dl-extra {
+  margin-top: 12px;
+}
+
+.lv-dl-steps {
+  margin: 0;
+  padding-left: 20px;
+  color: #c3ccd4;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.lv-dl-steps li + li {
+  margin-top: 4px;
+}
+
+.lv-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 14px;
+  color: #0b0d10;
+  background: #38e1ff;
+  border: 1px solid #38e1ff;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lv-dl-btn:hover,
+.lv-dl-btn:focus-visible {
+  filter: brightness(1.08);
+  outline: 2px solid rgba(56, 225, 255, 0.45);
+  outline-offset: 2px;
+}
+
+.lv-dl-btn:disabled {
+  color: #8f9aa5;
+  background: rgba(170, 179, 189, 0.08);
+  border-color: rgba(170, 179, 189, 0.25);
+  cursor: not-allowed;
+  filter: none;
+}
+
+.lv-dl-option--game .lv-dl-btn {
+  color: #8f9aa5;
+  background: rgba(170, 179, 189, 0.08);
+  border-color: rgba(170, 179, 189, 0.25);
+}
+
+.lv-dl-note {
+  margin: 16px 0 0;
+  color: #7f8a95;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Entry point inside the reader's own download panel, so dismissing the
+   floating banner does not make the app download unreachable. */
+.reader-app-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 13px 14px;
+  color: var(--reader-text, #f2f5f8);
+  background: rgba(56, 225, 255, 0.08);
+  border: 1px solid rgba(56, 225, 255, 0.45);
+  border-radius: 10px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reader-app-entry:hover,
+.reader-app-entry:focus-visible {
+  background: rgba(56, 225, 255, 0.14);
+  outline: 2px solid var(--reader-accent, #38e1ff);
+  outline-offset: 2px;
+}
+
+.reader-app-entry-icon {
+  color: var(--reader-accent, #38e1ff);
+  font-size: 1.15rem;
+}
+
+.reader-app-entry-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reader-app-entry-copy strong {
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+}
+
+.reader-app-entry-copy small {
+  color: var(--reader-text, #aab3bd);
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.reader-app-entry-arrow {
+  color: var(--reader-accent, #38e1ff);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 620px) {
+  .lv-dl-overlay {
+    padding: 10px;
+    align-items: flex-start;
+  }
+
+  .lv-dl-card {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 18px;
+    border-radius: 14px;
+  }
+
+  .lv-dl-options {
+    grid-template-columns: 1fr;
+  }
+
+  .lv-dl-lead {
+    font-size: 0.92rem;
+  }
+}

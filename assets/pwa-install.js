@@ -1,18 +1,17 @@
 /* LatticeVeil reader app banner.
  *
  * Android is the only platform that can install the reader APK, so the banner
- * is shown only there and opens the site's normal download flow (terms gate
- * included); on reader pages it links back to the home page. iOS is never
- * offered an APK: tapping any download button there opens the site's notice
- * with Add to Home Screen instructions instead. Desktop sees the Windows
- * installer flow and no banner.
+ * is shown only there and opens the shared in-page download sheet (novel or
+ * game, with the terms gate on top); the current page is never left. iOS is
+ * never offered an APK: the sheet gives Home Screen instructions instead.
+ * Desktop sees the Windows installer flow and no banner.
  */
 (function () {
     'use strict';
 
     var DISMISS_KEY = 'lv_app_notice_dismissed';
-    // Send the banner through the site's normal download flow (which includes
-    // the terms gate), rather than linking the APK directly.
+    // The sheet lives on every page; index.html is only the fallback if its
+    // script failed to load.
     var DOWNLOAD_PAGE = 'index.html';
     var notice = null;
 
@@ -42,9 +41,10 @@
         document.body.appendChild(notice);
 
         notice.querySelector('.lv-install-main').addEventListener('click', function (event) {
-            // On the home page this opens the platform-aware download dialog;
-            // on the reader pages the link simply goes to that page.
-            if (typeof window.handleDownload === 'function') {
+            if (window.LVDownloadApp) {
+                event.preventDefault();
+                window.LVDownloadApp.open();
+            } else if (typeof window.handleDownload === 'function') {
                 event.preventDefault();
                 window.handleDownload(event);
             }

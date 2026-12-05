@@ -41,6 +41,36 @@
     letter-spacing: 2px;
 }
 
+/* Only the download gate gets a close button; the site-wide TOS must be
+   accepted before the rest of the site opens. */
+.tos-modal.reader-tos .tos-header {
+    padding-right: 58px;
+}
+
+.tos-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--bg, #0b0d10);
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    border-radius: 50%;
+    font: inherit;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.tos-close:hover,
+.tos-close:focus-visible {
+    background: rgba(0, 0, 0, 0.38);
+    outline: 2px solid rgba(0, 0, 0, 0.45);
+    outline-offset: 2px;
+}
+
 .tos-body {
     padding: 20px;
     overflow-y: auto;

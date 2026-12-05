@@ -11,6 +11,7 @@
     <script src="assets/odyssey-discovery.js?v=20261204-app"></script>
     <link rel="stylesheet" href="assets/reader.css?v=20260824-title-layer">
     <link rel="stylesheet" href="assets/pwa.css?v=20261204-app2">
+    <link rel="stylesheet" href="assets/download-app.css?v=3">
     <script src="assets/reader-position.js?v=20261204-app"></script>
     <!-- Android readers get the app download banner from assets/pwa-install.js -->
     <link rel="apple-touch-icon" href="assets/app/icon-180.png">
@@ -156,6 +157,15 @@
                     <span class="category-label">Choose Format</span>
                     <p style="font-size:0.9rem; opacity:0.8; margin-bottom:20px;">Select the export range and file format for your reading device or app.</p>
                 </div>
+
+                <button type="button" class="reader-app-entry" onclick="if (window.LVDownloadApp) { window.LVDownloadApp.open(); } else { window.location.href = 'index.html'; }">
+                    <i class="fas fa-mobile-alt reader-app-entry-icon" aria-hidden="true"></i>
+                    <span class="reader-app-entry-copy">
+                        <strong>ANDROID APP</strong>
+                        <small>Novel reader download &mdash; or check on the game</small>
+                    </span>
+                    <i class="fas fa-chevron-right reader-app-entry-arrow" aria-hidden="true"></i>
+                </button>
 
                 <div class="setting-item">
                     <span class="setting-item-label">EXPORT RANGE</span>
@@ -939,6 +949,7 @@
     </script>
     
     <script src="assets/reader.js?v=20261204-position"></script>
-    <script src="assets/pwa-install.js?v=20261204-app2"></script>
+    <script src="assets/download-app.js?v=6"></script>
+    <script src="assets/pwa-install.js?v=20261204-app3"></script>
 </body>
 </html>

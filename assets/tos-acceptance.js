@@ -9,6 +9,44 @@
 // not responsible for messaging outcomes, upcoming report option).
 const TOS_VERSION = '2';
 
+// The reader is a separate product from the game, so its download gate needs
+// its own terms. The site/game TOS below stays unchanged.
+const DOWNLOAD_TERMS_HTML = `
+    <h3>📋 LATTICEVEIL READER — DOWNLOAD TERMS</h3>
+    <p>These terms cover the LatticeVeil Reader Android app and the chapters it downloads from this site.</p>
+
+    <h3>1. ACCEPTANCE</h3>
+    <p>By downloading or installing the reader you agree to these terms. If you do not agree, do not install the app.</p>
+
+    <h3>2. LICENSE</h3>
+    <p>You get a personal, non-exclusive, non-transferable, revocable licence to install and use the reader on devices you own, for personal, non-commercial reading.</p>
+
+    <h3>3. RESTRICTIONS</h3>
+    <ul>
+        <li>Do not redistribute, sell, or sublicense the APK.</li>
+        <li>Do not reverse engineer or decompile the app except where the law expressly allows it.</li>
+        <li>Do not use the app to infringe anyone's rights or to bypass this site's access rules.</li>
+    </ul>
+
+    <h3>4. NOVEL CONTENT</h3>
+    <p>The novels and chapters are fiction provided for personal reading. Chapter files are stored on your device so the library works offline; keep them for your own reading and do not republish them.</p>
+
+    <h3>5. UPDATES &amp; NETWORK USE</h3>
+    <p>The app periodically checks this site for new chapters and for a replacement build. Installing a replacement uses Android's installer and may ask you to allow installs from this app. Downloading chapters and updates uses your network connection, so data charges may apply.</p>
+
+    <h3>6. PRIVACY &amp; STORAGE</h3>
+    <p>The reader does not require an account. Your reading position, settings, and downloaded chapters stay on your device. The site's web server may keep standard request logs.</p>
+
+    <h3>7. NO WARRANTY</h3>
+    <p>The app and chapters are provided "AS-IS" without warranties. Updates may change or remove features, and LatticeVeil is not liable for damage arising from use of the app.</p>
+
+    <h3>8. AGE REQUIREMENTS</h3>
+    <p>You must be at least 13 years old to use LatticeVeil. Users under 18 require parental consent.</p>
+
+    <h3>📄 WEBSITE PRIVACY</h3>
+    <p>The site's <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> also applies to this website. The terms above govern the reader app.</p>
+`;
+
 if (typeof TOSAcceptance === 'undefined') {
 class TOSAcceptance {
     constructor() {
@@ -20,13 +58,18 @@ class TOSAcceptance {
     }
 
     init() {
-        // Check if TOS acceptance is needed
-        if (!this.accepted) {
+        // Reader pages load this file only to show the download terms, so they
+        // must not get the site-wide TOS on page load, and must not have their
+        // own download links intercepted.
+        const downloadOnly = window.LV_TOS_DOWNLOAD_ONLY === true;
+
+        if (!this.accepted && !downloadOnly) {
             this.showSiteTOS();
         }
         
-        // Setup download TOS for download buttons
-        this.setupDownloadTOS();
+        if (!downloadOnly) {
+            this.setupDownloadTOS();
+        }
         
         // Setup Google OAuth TOS
         this.setupGoogleAuthTOS();
@@ -37,18 +80,27 @@ class TOSAcceptance {
         document.body.appendChild(modal);
     }
 
-    showDownloadTOS() {
-        const modal = this.createTOSModal('download');
+    showDownloadTOS(kind) {
+        // The reader APK and the Windows installer are different products and
+        // must not share one agreement. Infer the product from the pending file
+        // when the caller does not name it explicitly.
+        const pending = this.pendingDownload || {};
+        const inferred = /LatticeVeilReader\.apk$/i.test(pending.filename || '') ? 'reader' : 'installer';
+        const modal = this.createTOSModal('download', kind || inferred);
         document.body.appendChild(modal);
+
+        const focusTarget = modal.querySelector('.tos-close') || modal.querySelector('.tos-content');
+        if (focusTarget) focusTarget.focus();
     }
 
-    createTOSModal(type) {
+    createTOSModal(type, kind = 'installer') {
+        const isReaderDownload = type === 'download' && kind === 'reader';
         const modal = document.createElement('div');
-        modal.className = `tos-modal ${type === 'download' ? 'download-tos' : ''}`;
+        modal.className = `tos-modal ${type === 'download' ? 'download-tos' : ''}${isReaderDownload ? ' reader-tos' : ''}`;
         modal.innerHTML = `
-            <div class="tos-content">
+            <div class="tos-content" role="dialog" aria-modal="true" aria-labelledby="tosTitle" tabindex="-1">
                 <div class="tos-header">
-                    <h2>${type === 'download' ? 'DOWNLOAD' : 'SITE'} TERMS OF SERVICE</h2>
+                    <h2 id="tosTitle">${type === 'download' ? 'DOWNLOAD' : 'SITE'} TERMS OF SERVICE</h2>
                 </div>
                 <div class="tos-body">
                     <h3>📋 IMPORTANT - PLEASE READ CAREFULLY</h3>
@@ -136,6 +188,39 @@ class TOSAcceptance {
             </div>
         `;
 
+        let onKeyDown = null;
+        if (isReaderDownload) {
+            // The reader download gate is the reader's own agreement, not the
+            // game's or the Windows installer's.
+            modal.querySelector('.tos-body').innerHTML = DOWNLOAD_TERMS_HTML;
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'tos-close';
+            closeBtn.setAttribute('aria-label', 'Close download terms');
+            closeBtn.innerHTML = '&times;';
+            closeBtn.addEventListener('click', () => modal.remove());
+            modal.querySelector('.tos-header').appendChild(closeBtn);
+
+            // The reader agreement is the whole gate; do not offer the game's
+            // full terms as if they were the reader's. The body already links
+            // the site Privacy Policy where relevant.
+            const fullTermsBtn = modal.querySelector(`#view-full-terms-${type}`);
+            if (fullTermsBtn) fullTermsBtn.remove();
+            const agreeText = modal.querySelector('.tos-checkbox span');
+            if (agreeText) agreeText.textContent = 'I have read and agree to the LatticeVeil Reader download terms.';
+            const acceptButton = modal.querySelector(`#accept-tos-${type}`);
+            if (acceptButton) acceptButton.textContent = 'Accept & Download';
+
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal) modal.remove();
+            });
+            onKeyDown = (event) => {
+                if (event.key === 'Escape') modal.remove();
+            };
+            document.addEventListener('keydown', onKeyDown);
+        }
+
         // Setup scroll tracking with mobile support
         const body = modal.querySelector('.tos-body');
         const checkboxContainer = modal.querySelector('.tos-checkbox-container');
@@ -200,10 +285,16 @@ class TOSAcceptance {
         }, 200);
 
         // Clear interval when modal is removed
+        const previousFocus = document.activeElement;
         const originalRemove = modal.remove;
         modal.remove = function() {
             clearInterval(checkboxInterval);
+            if (onKeyDown) document.removeEventListener('keydown', onKeyDown);
             originalRemove.call(modal);
+            if (previousFocus && document.contains(previousFocus) &&
+                typeof previousFocus.focus === 'function' && previousFocus.offsetParent !== null) {
+                previousFocus.focus();
+            }
         };
 
         // Accept button handler
@@ -218,15 +309,12 @@ class TOSAcceptance {
             }
             
             if (type === 'download') {
-                // Proceed with download first
+                // Start the download and close only the terms modal. Reloading
+                // here used to throw the reader off the chapter they were on.
                 this.proceedWithDownload();
-                
-                // Wait longer to ensure download is properly initiated before refresh
                 setTimeout(() => {
-                    if (this.downloadInitiated) {
-                        window.location.reload();
-                    }
-                }, 2000); // Wait 2 seconds to ensure download starts
+                    if (modal.parentNode) modal.remove();
+                }, 300);
             } else {
                 // For site TOS, close immediately
                 modal.remove();
@@ -368,12 +456,19 @@ class TOSAcceptance {
     }
 }
 
-// Initialize TOS system
-document.addEventListener('DOMContentLoaded', () => {
+// Initialize TOS system. The download sheet on reader pages loads this file
+// after the page is ready, when DOMContentLoaded will not fire again.
+function initTOSAcceptance() {
     if (typeof window.tosAcceptance === 'undefined') {
         window.tosAcceptance = new TOSAcceptance();
     }
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTOSAcceptance);
+} else {
+    initTOSAcceptance();
+}
 
 // Export for use in other scripts
 if (typeof module !== 'undefined' && module.exports) {

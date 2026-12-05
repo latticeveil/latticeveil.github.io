@@ -19,7 +19,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
     <link rel="stylesheet" href="assets/site.css?v=20261204-app2">
-    <link rel="stylesheet" href="assets/tos-modal.css">
+    <link rel="stylesheet" href="assets/tos-modal.css?v=6">
+    <link rel="stylesheet" href="assets/download-app.css?v=3">
     <link rel="stylesheet" href="assets/pwa.css?v=20261204-app2">
     <script src="assets/reader-position.js?v=20261204-app"></script>
     <!-- Android readers get the app download banner from assets/pwa-install.js -->
@@ -914,7 +915,7 @@
             }
         }
     </script>
-    <script src="assets/tos-acceptance.js?v=2"></script>
+    <script src="assets/tos-acceptance.js?v=7"></script>
     <script src="assets/asset-catalog-order.js?v=1"></script>
     <script src="assets/asset-3d-viewer.js?v=1"></script>
     <script src="assets/texture-gallery.js?v=25"></script>
@@ -1488,46 +1489,6 @@
                     <button onclick="clearOdysseyData()" class="modal-action-btn clear-btn">
                         <i class="fas fa-trash"></i>
                         <span>Yes, Clear It</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="mobileDownloadNoticeModal" class="book-modal-overlay mobile-download-notice-modal" onclick="if(event.target===this) hideMobileDownloadNotice()">
-        <div class="book-modal">
-            <div class="book-modal-header">
-                <h2 id="mobileDownloadNoticeTitle">Mobile Download Notice</h2>
-                <button class="book-modal-close" onclick="hideMobileDownloadNotice()">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="book-modal-content">
-                <div class="chapters-title" id="mobileDownloadNoticeKicker">ANDROID READER</div>
-                <p class="mobile-download-notice-message">
-                    <span id="mobileDownloadNoticeMessage">The LatticeVeil Reader is available for Android.</span>
-                </p>
-                <ol id="mobileDownloadNoticeSteps" class="mobile-download-notice-steps" hidden>
-                    <li>Open LatticeVeil in Safari (on iPhone or iPad).</li>
-                    <li>Tap the Share button &mdash; the square with an arrow.</li>
-                    <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-                    <li>Tap <strong>Add</strong>, then open LatticeVeil from your Home Screen.</li>
-                </ol>
-                <p id="mobileDownloadNoticeNote" class="mobile-download-notice-note" hidden>
-                    Apple does not let a website create a Shortcut for you, so the Home Screen app is the one-tap equivalent.
-                </p>
-                <div class="modal-actions">
-                    <button id="mobileDownloadPrimaryBtn" onclick="runMobileDownloadPrimary()" class="modal-action-btn">
-                        <i class="fas fa-download"></i>
-                        <span id="mobileDownloadPrimaryLabel">DOWNLOAD ANDROID APP</span>
-                    </button>
-                    <button id="mobileDownloadDonateBtn" onclick="hideMobileDownloadNotice(); showDonateModal();" class="modal-action-btn" style="display: none;">
-                        <i class="fas fa-heart"></i>
-                        <span>DONATE TO SUPPORT</span>
-                    </button>
-                    <button onclick="hideMobileDownloadNotice()" class="book-resume-btn mobile-download-notice-confirm">
-                        <i class="fas fa-check"></i>
-                        <span>CLOSE</span>
                     </button>
                 </div>
             </div>
@@ -4111,9 +4072,8 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
                 if (devicePopup && devicePopup.classList.contains('active')) {
                     hideDeviceInfoPopup();
                 }
-                const mobileDownloadNotice = document.getElementById('mobileDownloadNoticeModal');
-                if (mobileDownloadNotice && mobileDownloadNotice.classList.contains('active')) {
-                    hideMobileDownloadNotice();
+                if (window.LVDownloadApp) {
+                    window.LVDownloadApp.close();
                 }
             }
         });
@@ -4546,7 +4506,7 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
                     filename: 'LatticeVeilInstaller.exe'
                 };
                 window.tosAcceptance.pendingDownload = downloadData;
-                window.tosAcceptance.showDownloadTOS();
+                window.tosAcceptance.showDownloadTOS('installer');
             } else {
                 const tempLink = document.createElement('a');
                 tempLink.href = installerUrl;
@@ -4556,9 +4516,6 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
                 document.body.removeChild(tempLink);
             }
         }
-
-        const ANDROID_APK_URL = 'downloads/LatticeVeilReader.apk';
-        let mobileDownloadAction = 'none';
 
         function isAndroidClient() {
             const ua = navigator.userAgent;
@@ -4571,122 +4528,42 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
             return /iphone|ipad|ipod/i.test(ua) || ipadOs;
         }
 
-        function proceedWithAndroidAppDownload() {
-            const url = new URL(ANDROID_APK_URL, window.location.href).href;
-            if (window.tosAcceptance) {
-                window.tosAcceptance.downloadAccepted = false;
-                localStorage.removeItem('latticeveil_download_tos_accepted');
-                window.tosAcceptance.pendingDownload = {
-                    url: url,
-                    filename: 'LatticeVeilReader.apk'
-                };
-                window.tosAcceptance.showDownloadTOS();
-            } else {
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = 'LatticeVeilReader.apk';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            }
-        }
-
-        function runMobileDownloadPrimary() {
-            if (mobileDownloadAction === 'android') {
-                hideMobileDownloadNotice();
-                proceedWithAndroidAppDownload();
-            } else if (mobileDownloadAction === 'ios') {
-                // Safari-only instructions; do not navigate away (the user may
-                // be in a browser that has no Add to Home Screen).
-                hideMobileDownloadNotice();
-            } else {
-                hideMobileDownloadNotice();
-            }
-        }
-
         function handleDownload(event) {
             if (event) {
                 event.preventDefault();
                 event.stopPropagation();
             }
 
-            // Android gets the reader APK; iOS is never offered an APK and is
-            // sent to the Home Screen instructions instead; anything else that
-            // is mobile gets the neutral notice. Desktop gets the installer.
-            if (isAndroidClient()) {
-                showMobileDownloadNotice('ANDROID');
-                return false;
-            }
-            if (isIOSClient()) {
-                showMobileDownloadNotice('IOS');
-                return false;
-            }
-            if (isMobileLikeClient()) {
-                showMobileDownloadNotice('OTHER');
+            // Mobile gets one in-page sheet: the novel reader and the game
+            // (coming soon). The reader's terms open as a modal on top, so a
+            // download never leaves the page. Desktop keeps the installer.
+            if (isAndroidClient() || isIOSClient() || isMobileLikeClient()) {
+                if (window.LVDownloadApp) {
+                    window.LVDownloadApp.open();
+                    return false;
+                }
+
+                // Never hand a phone the Windows installer if the shared sheet
+                // has not loaded yet (slow connection or a blocked script).
+                if (!window.__lvDownloadRetry) {
+                    window.__lvDownloadRetry = true;
+                    const retry = document.createElement('script');
+                    retry.src = 'assets/download-app.js?v=6';
+                    retry.onload = function () {
+                        window.__lvDownloadRetry = false;
+                        if (window.LVDownloadApp) window.LVDownloadApp.open();
+                    };
+                    retry.onerror = function () {
+                        window.__lvDownloadRetry = false;
+                        window.location.href = 'index.html';
+                    };
+                    document.head.appendChild(retry);
+                }
                 return false;
             }
 
             proceedWithInstallerDownload();
             return false;
-        }
-
-        function showMobileDownloadNotice(operatingSystem = 'ANDROID') {
-            const modal = document.getElementById('mobileDownloadNoticeModal');
-            const title = document.getElementById('mobileDownloadNoticeTitle');
-            const message = document.getElementById('mobileDownloadNoticeMessage');
-            const kicker = document.getElementById('mobileDownloadNoticeKicker');
-            const steps = document.getElementById('mobileDownloadNoticeSteps');
-            const note = document.getElementById('mobileDownloadNoticeNote');
-            const primary = document.getElementById('mobileDownloadPrimaryBtn');
-            const primaryLabel = document.getElementById('mobileDownloadPrimaryLabel');
-            const donateBtn = document.getElementById('mobileDownloadDonateBtn');
-            if (!modal || !message || !title || !primary || !primaryLabel) {
-                return;
-            }
-
-            mobileDownloadAction = 'none';
-            if (operatingSystem === 'ANDROID') {
-                mobileDownloadAction = 'android';
-                if (kicker) kicker.textContent = 'ANDROID READER';
-                title.textContent = 'LatticeVeil Reader for Android';
-                message.textContent = 'The reader is a small Android app. Download the APK, open it, and allow this browser to install it. The full library downloads on first open, and new chapters arrive on their own \u2014 even while the app is in the background.';
-                if (steps) steps.hidden = true;
-                if (note) note.hidden = true;
-                primaryLabel.textContent = 'DOWNLOAD ANDROID APP';
-                primary.style.display = '';
-                if (donateBtn) donateBtn.style.display = 'none';
-            } else if (operatingSystem === 'IOS') {
-                mobileDownloadAction = 'ios';
-                if (kicker) kicker.textContent = 'IPHONE & IPAD';
-                title.textContent = 'Add LatticeVeil to the Home Screen';
-                message.textContent = 'There is no iOS app \u2014 Apple does not allow installing Android APKs. Keep LatticeVeil one tap away as a Home Screen app instead:';
-                if (steps) steps.hidden = false;
-                if (note) note.hidden = false;
-                primaryLabel.textContent = 'GOT IT';
-                primary.style.display = '';
-                if (donateBtn) donateBtn.style.display = 'none';
-            } else {
-                if (kicker) kicker.textContent = 'MOBILE';
-                title.textContent = 'Mobile Download Notice';
-                message.textContent = 'The LatticeVeil Reader is available for Android. On iPhone or iPad, open the site in Safari and use Add to Home Screen.';
-                if (steps) steps.hidden = true;
-                if (note) note.hidden = true;
-                primary.style.display = 'none';
-                if (donateBtn) donateBtn.style.display = 'none';
-            }
-
-            modal.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        }
-
-        function hideMobileDownloadNotice() {
-            const modal = document.getElementById('mobileDownloadNoticeModal');
-            if (!modal) {
-                return;
-            }
-
-            modal.classList.remove('active');
-            document.body.style.overflow = '';
         }
 
         // Fetch latest release when page loads, and label the download button
@@ -4696,7 +4573,8 @@ _eos.Sessions.JoinSession(options, (<span class="code-keyword">ref</span> info) 
             fetchLatestRelease();
         });
     </script>
-    <script src="assets/pwa-install.js?v=20261204-app2"></script>
+    <script src="assets/download-app.js?v=6"></script>
+    <script src="assets/pwa-install.js?v=20261204-app3"></script>
 
 </body>
 

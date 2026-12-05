@@ -2,7 +2,7 @@
  * Network first for pages and chapter text so a live update always wins;
  * cache first for the static shell so the app still opens with no signal.
  */
-const CACHE_VERSION = 'latticeveil-reader-v4';
+const CACHE_VERSION = 'latticeveil-reader-v10';
 const SHELL_CACHE = CACHE_VERSION + '-shell';
 const CHAPTER_CACHE = CACHE_VERSION + '-chapters';
 
@@ -16,6 +16,10 @@ const PRECACHE_FILES = [
     './assets/odyssey-discovery.js',
     './assets/pwa.css',
     './assets/pwa-install.js',
+    './assets/download-app.css',
+    './assets/download-app.js',
+    './assets/tos-modal.css',
+    './assets/tos-acceptance.js',
     './assets/app/icon-192.png',
     './assets/app/icon-512.png',
     './manifest-echoes.webmanifest',
