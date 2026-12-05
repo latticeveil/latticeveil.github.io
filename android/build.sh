@@ -140,8 +140,9 @@ fi
 echo
 echo "=== publishing the update manifest ==="
 # downloads/android.json names this exact file (version + SHA-256). The reader
-# checks it on launch and blocks itself if the installed APK no longer matches,
-# so the APK in downloads/ always has to be the one the manifest describes.
+# checks it on launch and while open; if the installed APK no longer matches it
+# downloads and opens this file automatically. The APK in downloads/ always has
+# to be the one the manifest describes.
 python "$HERE/tools/publish_update.py"
 
 echo

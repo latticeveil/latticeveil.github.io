@@ -91,7 +91,13 @@ public class MainActivity extends Activity {
     private TextView updateStatus;
     private File readyUpdate;
     private long lastUpdateCheckAt;
-    private static final long UPDATE_INTERVAL_MS = 60L * 60L * 1000L;
+    private boolean updateDownloading = false;
+    private boolean activityVisible = false;
+    private boolean installPending = false;
+    private boolean installPermissionPending = false;
+    // Check often enough that a patch reaches readers shortly after it is
+    // published, without polling the manifest on every page turn.
+    private static final long UPDATE_INTERVAL_MS = 15L * 60L * 1000L;
     private final Handler updateHandler = new Handler(Looper.getMainLooper());
     private final Runnable updateTick = new Runnable() {
         @Override
@@ -180,8 +186,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // A replaced build is noticed on the next foreground visit (at most an
-        // hour old) and then hourly during a long reading session.
+        activityVisible = true;
+        // If a download finished while the app was in the background, open the
+        // install prompt as soon as the reader is back in front of the user.
+        if (installPending && readyUpdate != null && readyUpdate.isFile()) {
+            installPending = false;
+            installUpdate(readyUpdate);
+        } else if (installPermissionPending && readyUpdate != null && readyUpdate.isFile()
+                && Build.VERSION.SDK_INT >= 26
+                && getPackageManager().canRequestPackageInstalls()) {
+            // The user has just granted "install unknown apps"; finish the
+            // install without making them find the button again.
+            installPermissionPending = false;
+            installUpdate(readyUpdate);
+        }
+        // A replaced build is noticed on the next foreground visit (at most
+        // 15 minutes old) and then every 15 minutes during a long session.
         if (updateOverlay == null) {
             if (lastUpdateCheckAt == 0
                     || System.currentTimeMillis() - lastUpdateCheckAt > UPDATE_INTERVAL_MS) {
@@ -219,6 +239,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        activityVisible = false;
         updateHandler.removeCallbacks(updateTick);
         // Flush the reading place before the process can be killed.
         web.evaluateJavascript("window.appSaveNow&&window.appSaveNow()", null);
@@ -374,9 +395,10 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Failsafe screen: the published APK no longer matches this one, so the
-     * reader stops and offers the replacement. It stays until the update is
-     * installed (or the app is closed); reading is not allowed on a stale build.
+     * APP UPDATE screen: the published APK no longer matches this one. The
+     * replacement downloads automatically and hands itself to Android's
+     * installer; reading stays blocked until the new build is installed (or the
+     * app is closed). Android always keeps its own install confirmation.
      */
     private void showUpdateRequired(final UpdateChecker.Update update) {
         if (updateOverlay != null) return;
@@ -400,7 +422,7 @@ public class MainActivity extends Activity {
         panel.addView(kicker);
 
         TextView title = new TextView(this);
-        title.setText("Update required");
+        title.setText("APP UPDATE");
         title.setTextColor(Color.parseColor("#f2f5f8"));
         title.setTextSize(30);
         title.setGravity(Gravity.CENTER);
@@ -410,8 +432,8 @@ public class MainActivity extends Activity {
         TextView body = new TextView(this);
         String name = update.versionName == null || update.versionName.isEmpty()
                 ? String.valueOf(update.versionCode) : update.versionName;
-        body.setText("This copy of the reader is out of date. Install version " + name
-                + " to keep reading. Your place in the book is kept.");
+        body.setText("A new version (" + name + ") is ready. The app will download it "
+                + "and open the installer automatically. Your place in the book is kept.");
         body.setTextColor(Color.parseColor("#aab3bd"));
         body.setTextSize(16);
         body.setGravity(Gravity.CENTER);
@@ -430,8 +452,8 @@ public class MainActivity extends Activity {
         panel.addView(bar, barParams);
 
         final TextView status = new TextView(this);
-        status.setText("Download the published build, then confirm the install. "
-                + "Android may ask you to allow installs from this app.");
+        status.setText("Downloading the update automatically. Android will ask you to "
+                + "confirm the install; allow installs from this app if prompted.");
         status.setTextColor(Color.parseColor("#7f8a95"));
         status.setTextSize(13);
         status.setGravity(Gravity.CENTER);
@@ -441,7 +463,7 @@ public class MainActivity extends Activity {
 
         final Button action = new Button(this);
         action.setAllCaps(true);
-        action.setText("DOWNLOAD & INSTALL");
+        action.setText("UPDATE NOW");
         action.setTextColor(Color.BLACK);
         action.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#38e1ff")));
         action.setOnClickListener(new View.OnClickListener() {
@@ -498,10 +520,24 @@ public class MainActivity extends Activity {
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         updateOverlay = overlay;
+
+        // Do not make the reader tap through a known update. Start the verified
+        // download as soon as the overlay is visible; the install prompt opens
+        // when it finishes (Android still requires its own confirmation).
+        overlay.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (updateOverlay == overlay && readyUpdate == null) {
+                    startUpdateDownload(update, bar, status, action);
+                }
+            }
+        }, 450);
     }
 
     private void startUpdateDownload(final UpdateChecker.Update update,
                                      final ProgressBar bar, final TextView status, final Button action) {
+        if (updateDownloading) return;
+        updateDownloading = true;
         action.setEnabled(false);
         action.setText("DOWNLOADING\u2026");
         bar.setVisibility(View.VISIBLE);
@@ -582,6 +618,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         if (problem != null) {
+                            updateDownloading = false;
                             //noinspection ResultOfMethodCallIgnored
                             part.delete();
                             readyUpdate = null;
@@ -597,6 +634,7 @@ public class MainActivity extends Activity {
                         if (!UpdateChecker.sameSigner(MainActivity.this, apk)) {
                             // A different signing key can never install over this
                             // copy; say so instead of looping on the installer.
+                            updateDownloading = false;
                             readyUpdate = null;
                             status.setText("The published update was signed with a different key "
                                     + "and cannot install over this copy. Download it from the "
@@ -609,13 +647,18 @@ public class MainActivity extends Activity {
                         action.setText("INSTALL AGAIN");
                         action.setEnabled(true);
                         readyUpdate = apk;
+                        updateDownloading = false;
+                        installPending = true;
                         // Remember which build we handed over, so the next launch
                         // knows a same-versionCode install is the update, not a
                         // reinstall of the old data. commit(): this write must
                         // survive the process dying while the installer runs.
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putString(PREFS_UPDATE_SHA, update.sha256).commit();
-                        installUpdate(apk);
+                        if (activityVisible) {
+                            installPending = false;
+                            installUpdate(apk);
+                        }
                     }
                 });
             }
@@ -626,6 +669,7 @@ public class MainActivity extends Activity {
         // Android 8+ needs the user to allow installs from this app once. Send
         // them straight to that switch instead of making the installer explain.
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            installPermissionPending = true;
             if (updateStatus != null) {
                 updateStatus.setText("Allow installs from LatticeVeil Reader in Settings, "
                         + "then tap INSTALL AGAIN.");

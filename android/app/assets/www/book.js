@@ -46,6 +46,8 @@
     var el = {};
     var openSheetId = null;
     var loaded = false;
+    var chapterEpoch = 0;
+    var chapterSwitchTimer = 0;
     var ready = false;
     var drag = null;
     var activeTurn = null;
@@ -793,7 +795,11 @@
             target: target,
             direction: direction,
             start: direction > 0 ? 0 : -180,
-            end: direction > 0 ? -180 : 0
+            end: direction > 0 ? -180 : 0,
+            alive: true,
+            abortCommit: true,
+            animation: null,
+            deadline: 0
         };
         setAngle(turn, turn.start);
         return turn;
@@ -801,11 +807,20 @@
 
     function destroyTurn(turn) {
         if (!turn) return;
+        turn.alive = false;
+        if (turn.animation) {
+            try {
+                turn.animation.onfinish = null;
+                turn.animation.cancel();
+            } catch (error) { /* old WebView without WAAPI */ }
+            turn.animation = null;
+        }
         if (turn.sheet && turn.sheet.parentNode) turn.sheet.parentNode.removeChild(turn.sheet);
         if (turn.cover && turn.cover.parentNode) turn.cover.parentNode.removeChild(turn.cover);
     }
 
     function commitTurn(turn) {
+        if (!turn || turn.alive === false) return;
         state.spread = turn.target;
         destroyTurn(turn);
         updateChrome();
@@ -813,25 +828,31 @@
     }
 
     function cancelTurn(turn) {
+        if (!turn) return;
         destroyTurn(turn);
         paint(offsetOf(state.spread), false);
     }
 
     function animateTurn(turn, to, done) {
+        if (!turn || turn.alive === false) return;
         var from = typeof turn.angle === 'number' ? turn.angle : turn.start;
         var travel = Math.abs(to - from);
         var duration = Math.max(140, Math.round(FLIP_MS * travel / 180));
         var finished = false;
 
         function finish() {
-            if (finished) return;
+            if (finished || turn.alive === false) return;
             finished = true;
+            turn.animation = null;
+            turn.deadline = 0;
             setAngle(turn, to);
             done();
         }
 
         if (!travel) { finish(); return; }
-        var anim = turn.sheet.animate([
+        var anim = null;
+        try {
+            anim = turn.sheet.animate([
             { transform: 'rotateY(' + from + 'deg)' },
             { transform: 'rotateY(' + to + 'deg)' }
         ], {
@@ -839,35 +860,51 @@
             easing: 'cubic-bezier(.32, .04, .22, 1)',
             fill: 'forwards'
         });
+        } catch (error) {
+            // If the compositor cannot animate, land the page immediately
+            // instead of leaving a half-turned sheet on screen.
+            finish();
+            return;
+        }
+        turn.animation = anim;
+        turn.deadline = Date.now() + duration + 600;
         anim.onfinish = finish;
         // Animation events are paused while the app is in the background; the
-        // timer makes sure the turn still lands instead of leaving a sheet up.
+        // timer and the watchdog make sure the turn still lands instead of
+        // leaving a sheet up.
         window.setTimeout(finish, duration + 180);
+    }
+
+    // A turn is tracked as active until it lands. If the user starts another
+    // gesture while it is still animating, the old turn is settled first so
+    // two leaves can never stack on top of one another.
+    function settleTurn(turn, to, commit) {
+        if (!turn || turn.alive === false) return;
+        turn.abortCommit = Boolean(commit);
+        activeTurn = turn;
+        animateTurn(turn, to, function () {
+            if (activeTurn !== turn) return;
+            activeTurn = null;
+            if (commit) commitTurn(turn);
+            else cancelTurn(turn);
+        });
     }
 
     function abortTurns() {
         if (sweep) settleSweep(sweep);
-        if (drag && drag.turn) {
-            cancelTurn(drag.turn);
-            drag.turn = null;
-        }
+        if (drag) cancelDrag();
         if (activeTurn) {
             var turn = activeTurn;
             activeTurn = null;
-            commitTurn(turn);
+            if (turn.abortCommit === false) cancelTurn(turn);
+            else commitTurn(turn);
         }
     }
 
     function flipPage(direction) {
         var turn = prepareTurn(direction);
         if (!turn) return false;
-        activeTurn = turn;
-        animateTurn(turn, turn.end, function () {
-            if (activeTurn === turn) {
-                activeTurn = null;
-                commitTurn(turn);
-            }
-        });
+        settleTurn(turn, turn.end, true);
         return true;
     }
 
@@ -902,13 +939,31 @@
             leafStage().appendChild(cover);
         }
 
-        var turn = { sheet: sheet, cover: cover, settled: false, next: next, direction: direction };
+        var turn = {
+            sheet: sheet,
+            cover: cover,
+            settled: false,
+            next: next,
+            direction: direction,
+            animation: null,
+            deadline: Date.now() + FLIP_MS + 600
+        };
         sweep = turn;
 
-        var anim = sheet.animate([
-            { transform: 'rotateY(0deg)' },
-            { transform: 'rotateY(-180deg)' }
-        ], { duration: FLIP_MS, easing: 'cubic-bezier(.32, .04, .22, 1)', fill: 'forwards' });
+        var anim = null;
+        try {
+            anim = sheet.animate([
+                { transform: 'rotateY(0deg)' },
+                { transform: 'rotateY(-180deg)' }
+            ], { duration: FLIP_MS, easing: 'cubic-bezier(.32, .04, .22, 1)', fill: 'forwards' });
+        } catch (error) {
+            // No compositor animation: swap the chapter immediately rather
+            // than leaving the sweep sheet covering the reader.
+            settleSweep(turn);
+            openChapter(state.book, next, direction > 0 ? 'start' : 'end');
+            return;
+        }
+        turn.animation = anim;
         anim.onfinish = function () { settleSweep(turn); };
         // The chapter swap still happens if animation events are throttled.
         window.setTimeout(function () { settleSweep(turn); }, FLIP_MS + 180);
@@ -922,6 +977,13 @@
     function settleSweep(turn) {
         if (turn.settled) return;
         turn.settled = true;
+        if (turn.animation) {
+            try {
+                turn.animation.onfinish = null;
+                turn.animation.cancel();
+            } catch (error) { /* old WebView without WAAPI */ }
+            turn.animation = null;
+        }
         if (turn.sheet && turn.sheet.parentNode) turn.sheet.parentNode.removeChild(turn.sheet);
         if (turn.cover && turn.cover.parentNode) turn.cover.parentNode.removeChild(turn.cover);
         if (sweep === turn) sweep = null;
@@ -998,6 +1060,13 @@
         el.library.hidden = true;
     }
 
+    function cancelChapterSwitch() {
+        if (chapterSwitchTimer) {
+            window.clearTimeout(chapterSwitchTimer);
+            chapterSwitchTimer = 0;
+        }
+    }
+
     function openChapter(which, n, where) {
         var rows = list(which);
         if (!rows.length) {
@@ -1016,8 +1085,14 @@
         }
         var target = n;
 
+        cancelChapterSwitch();
         abortTurns();
+        var epoch = ++chapterEpoch;
         return chapterText(which, target).then(function (raw) {
+            if (epoch !== chapterEpoch) return false;
+            // A gesture can start while this chapter is downloading; never
+            // leave its leaf over the newly rendered chapter.
+            abortTurns();
             state.book = which;
             state.chapter = target;
             document.body.setAttribute('data-book', which);
@@ -1046,6 +1121,7 @@
             store();
             return true;
         }).catch(function (error) {
+            if (epoch !== chapterEpoch) return false;
             toast('Chapter unavailable: ' + (error && error.message ? error.message : 'not downloaded'));
             if (!loaded) {
                 showLibrary({
@@ -1077,8 +1153,10 @@
         var leaving = mode === 'fade' ? 'fade-out' : (direction > 0 ? 'anim-out-left' : 'anim-out-right');
         var entering = mode === 'fade' ? 'fade-in' : (direction > 0 ? 'anim-in-right' : 'anim-in-left');
 
+        cancelChapterSwitch();
         pane.classList.add(leaving);
-        window.setTimeout(function () {
+        chapterSwitchTimer = window.setTimeout(function () {
+            chapterSwitchTimer = 0;
             openChapter(state.book, next, direction > 0 ? 'start' : 'end').then(function () {
                 pane.classList.remove(leaving);
                 pane.classList.add(entering);
@@ -1092,11 +1170,18 @@
     function onPointerDown(event) {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         if (event.target.closest && event.target.closest('button')) return;
+        // A second finger must not replace the gesture in progress. A stale
+        // primary gesture (missed pointerup / app switch) is cleared first so
+        // the next touch always starts from a clean page.
+        if (event.pointerType !== 'mouse' && event.isPrimary === false) return;
+        if (drag) cancelDrag();
+        if (activeTurn || sweep) abortTurns();
         drag = {
             id: event.pointerId,
             x0: event.clientX,
             y0: event.clientY,
             t0: Date.now(),
+            lastAt: Date.now(),
             dx: 0,
             dy: 0,
             axis: null,
@@ -1124,6 +1209,11 @@
 
     function onPointerMove(event) {
         if (!drag || event.pointerId !== drag.id) return;
+        drag.lastAt = Date.now();
+        if (event.pointerType === 'mouse' && event.buttons === 0) {
+            cancelDrag();
+            return;
+        }
         var dx = event.clientX - drag.x0;
         var dy = event.clientY - drag.y0;
         drag.dx = dx;
@@ -1157,6 +1247,7 @@
         if (!drag || event.pointerId !== drag.id) return;
         var gesture = drag;
         drag = null;
+        releasePointer(gesture.id);
 
         if (!gesture.moved) {
             var width = window.innerWidth;
@@ -1174,9 +1265,9 @@
             var turn = gesture.turn;
             var distance = Math.abs(gesture.dx) / Math.max(1, layout.pageW);
             if (distance > 0.22 || speed > 0.5) {
-                animateTurn(turn, turn.end, function () { commitTurn(turn); });
+                settleTurn(turn, turn.end, true);
             } else {
-                animateTurn(turn, turn.start, function () { cancelTurn(turn); });
+                settleTurn(turn, turn.start, false);
             }
             return;
         }
@@ -1189,6 +1280,38 @@
         }
         if (gesture.dx < 0) advance(1);
         else advance(-1);
+    }
+
+    // Some WebView versions deliver touchend without a matching pointerup.
+    // Treat that as the end of the drag so a page cannot stay half-turned.
+    function onTouchEnd(event) {
+        if (!drag || !event.changedTouches || !event.changedTouches.length) return;
+        var touch = event.changedTouches[0];
+        onPointerUp({ pointerId: drag.id, clientX: touch.clientX, clientY: touch.clientY });
+    }
+
+    function releasePointer(id) {
+        if (!el.stage.releasePointerCapture) return;
+        try { el.stage.releasePointerCapture(id); } catch (error) { /* already released */ }
+    }
+
+    function cancelDrag() {
+        if (!drag) return;
+        var gesture = drag;
+        drag = null;
+        releasePointer(gesture.id);
+        if (gesture.turn) {
+            cancelTurn(gesture.turn);
+        } else if (gesture.moved && state.settings.turn !== 'page') {
+            // The slide/fade path moves the live flow without a leaf.
+            paint(offsetOf(state.spread), false);
+        }
+    }
+
+    function onPointerCancel(event) {
+        if (!drag) return;
+        if (event && event.pointerId !== undefined && event.pointerId !== drag.id) return;
+        cancelDrag();
     }
 
     /* -------------------------------------------------------------- chrome */
@@ -1783,10 +1906,15 @@
         el.stage.addEventListener('pointerdown', onPointerDown);
         el.stage.addEventListener('pointermove', onPointerMove);
         el.stage.addEventListener('pointerup', onPointerUp);
-        el.stage.addEventListener('pointercancel', function () {
-            if (drag && drag.turn) cancelTurn(drag.turn);
-            drag = null;
-        });
+        el.stage.addEventListener('pointercancel', onPointerCancel);
+        el.stage.addEventListener('lostpointercapture', onPointerCancel);
+        el.stage.addEventListener('touchend', onTouchEnd, { passive: true });
+        el.stage.addEventListener('touchcancel', onPointerCancel, { passive: true });
+        // If pointer capture or the stage listener is lost (some Android
+        // WebViews, or a finger released outside the WebView), the window still
+        // gets the final event and can settle the gesture.
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerCancel);
 
         el.stage.addEventListener('click', function (event) {
             var target = event.target.closest('[data-goto]');
@@ -1888,15 +2016,39 @@
             store();
             if (document.visibilityState !== 'visible') {
                 hideFetchChip(true);
+                cancelDrag();
+                abortTurns();
                 return;
             }
             if (Date.now() - lastSyncAt > 2000) syncLibrary();
+        });
+        window.addEventListener('blur', function () {
+            cancelDrag();
+            abortTurns();
         });
         // Open apps stay current even when left on one page.
         window.setInterval(function () {
             if (document.visibilityState === 'visible') syncLibrary();
         }, SYNC_INTERVAL_MS);
-        window.addEventListener('pagehide', store);
+        window.addEventListener('pagehide', function () {
+            cancelDrag();
+            abortTurns();
+            store();
+        });
+        // Last-resort watchdog for a dropped pointerup or a compositor that
+        // never delivers animationend: settle the active turn on time instead
+        // of leaving a half-turned leaf in front of future pages.
+        window.setInterval(function () {
+            var now = Date.now();
+            if (activeTurn && activeTurn.deadline && now > activeTurn.deadline) {
+                var turn = activeTurn;
+                activeTurn = null;
+                if (turn.abortCommit === false) cancelTurn(turn);
+                else commitTurn(turn);
+            }
+            if (drag && drag.lastAt && now - drag.lastAt > 6000) cancelDrag();
+            if (sweep && sweep.deadline && now > sweep.deadline) settleSweep(sweep);
+        }, 750);
 
         document.addEventListener('keydown', function (event) {
             if (event.key === 'ArrowRight') advance(1);

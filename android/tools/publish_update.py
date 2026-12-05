@@ -1,8 +1,9 @@
 """Copy the signed reader APK into downloads/ and write downloads/android.json.
 
-The reader checks that manifest on launch. When the published SHA-256 differs
-from the installed APK, the app blocks itself and offers this exact file, so
-the APK in downloads/ must always be the one described by the manifest.
+The reader checks that manifest on launch and while it is open. When the
+published SHA-256 differs from the installed APK, the app blocks reading,
+downloads this exact file automatically and opens Android's installer, so the
+APK in downloads/ must always be the one described by the manifest.
 
 Run automatically by android/build.sh after signing; running it by hand is fine
 too. Nothing is uploaded - PUSH.bat does that.
