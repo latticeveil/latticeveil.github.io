@@ -718,7 +718,7 @@
         if (flowMode() === 'scroll') {
             var scroll = scrollRatio();
             lastRatio = scroll;
-            el.pageInfo.textContent = Math.round(scroll * 100) + '%';
+            el.pageInfo.textContent = 'CH ' + state.chapter + ' \u00b7 ' + Math.round(scroll * 100) + '%';
             el.railFill.style.width = (scroll * 100) + '%';
             el.prevBtn.disabled = false;
             el.nextBtn.disabled = false;

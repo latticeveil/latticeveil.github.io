@@ -455,8 +455,8 @@ body.chrome-off .chrome.bottom { transform: translateY(12px); }
 .page-btn:disabled { opacity: .3; }
 .page-btn:active:not(:disabled) { color: var(--accent); }
 
-body[data-flow="scroll"] .pager .page-btn { display: none; }
 body[data-flow="scroll"] .pager { justify-content: center; }
+body[data-flow="scroll"] .page-info { min-width: 116px; }
 
 body[data-flow="vertical"] #prevBtn svg { transform: rotate(90deg); }
 body[data-flow="vertical"] #nextBtn svg { transform: rotate(90deg); }
