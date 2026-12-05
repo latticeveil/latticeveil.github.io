@@ -112,18 +112,26 @@ fi
 # The key password is never committed. Set LV_KEYSTORE_PASS for one build or
 # keep it in android/keystore.pass (gitignored).
 KEYSTORE_PASS="${LV_KEYSTORE_PASS:-}"
+PASS_FILE=""
 if [ -z "$KEYSTORE_PASS" ] && [ -f "$HERE/keystore.pass" ]; then
-    KEYSTORE_PASS="$(tr -d '\r\n' < "$HERE/keystore.pass")"
+    PASS_FILE="$HERE/keystore.pass"
 fi
-if [ -z "$KEYSTORE_PASS" ]; then
+if [ -z "$KEYSTORE_PASS" ] && [ -z "$PASS_FILE" ]; then
     echo "ERROR: set LV_KEYSTORE_PASS or put the password in android/keystore.pass" >&2
     exit 1
+fi
+# apksigner reads file: passwords itself, so the value never appears on the
+# command line (and thus in the process list) during a build.
+if [ -n "$KEYSTORE_PASS" ]; then
+    PASS_SPEC="pass:$KEYSTORE_PASS"
+else
+    PASS_SPEC="file:$(winpath "$PASS_FILE")"
 fi
 
 "$JAVA_BIN" -jar "$APKSIGNER_JAR" sign \
     --ks "$KEYSTORE" \
-    --ks-pass "pass:$KEYSTORE_PASS" \
-    --key-pass "pass:$KEYSTORE_PASS" \
+    --ks-pass "$PASS_SPEC" \
+    --key-pass "$PASS_SPEC" \
     --out "$WIN_OUT/LatticeVeilReader.apk" \
     "$WIN_OUT/aligned.apk"
 
